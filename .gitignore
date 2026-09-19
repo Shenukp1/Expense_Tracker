@@ -1,0 +1,24 @@
+# Nix
+result
+result-*
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Logs and environment
+*.log
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
