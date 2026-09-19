@@ -1,9 +1,91 @@
 # Budget Tracker
 
-A simple project that allows you to setup your expense types(i.e., Recurrent Monthly Payments, Savings, Anything you are setting aside money for/determined a constant payment for) for a set amount of months. Then, you can determine the amount of money you can use freely per month.
+A homelab budget tracking Progressive Web App (PWA) with a C# Minimal API backend.
+
+## Description
+
+Budget Tracker is a microservices-based application designed to help you organize expense types (such as recurrent monthly payments, savings goals, and fixed obligations) across customizable time horizons. By planning fixed and recurring expenses, you can accurately determine and track how much money is freely spendable each month. 
 
 ## Getting Started
 
+### Dependencies
 
-### Dependencies 
-- 
+* **Operating System**: Linux, macOS, or Windows (via WSL2)
+* **Local Development(Optional)**: [Nix](https://nixos.org/) with Flakes enabled (provides .NET 8 SDK, Node.js 22, and TypeScript language server)
+* **Deployment(Required)**: [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/)
+
+### Installing
+
+* Clone the repository to your local machine:
+```bash
+git clone https://github.com/shenuk/bugdet_tracker.git
+cd bugdet_tracker
+```
+
+### Executing program
+
+#### Option 1: Local Development with Nix
+
+1. Enter the reproducible development shell:
+```bash
+nix develop
+```
+
+2. Run the C# backend API (in terminal 1):
+```bash
+cd backend
+dotnet run
+```
+The API will be available at `http://localhost:8080/api/budget`.
+
+3. Run the TypeScript React frontend (in terminal 2):
+```bash
+cd frontend
+npm install
+npm run dev
+```
+The PWA dev server will be available at `http://localhost:5173`.
+
+#### Option 2: Production Deployment with Docker Compose
+
+1. Build and run both backend and frontend containers:
+```bash
+docker-compose up --build -d
+```
+
+2. Access the applications:
+* Frontend (Nginx PWA): `http://localhost` (port 80)
+* Backend API: `http://localhost:8080`
+
+3. Stop the services:
+```bash
+docker-compose down
+```
+
+## Help
+
+* **Nix Flake untracked files**: Nix flakes ignore files not tracked by Git. If you create new files or modify configurations, ensure they are tracked:
+```bash
+git add <file>
+```
+* **Port conflicts**: Ensure ports `80` (HTTP) and `8080` are not in use by other services before running `docker-compose up`.
+
+## Authors
+
+* Shenuk Perera (shenukp1)
+
+## Version History
+
+* 0.1
+    * Initial boilerplate release
+    * C# .NET 8 Minimal API backend with CORS support
+    * TypeScript React PWA with Vite and Workbox service worker
+    * Nix flake development environment (`nix develop`)
+    * Multi-stage Dockerfiles and Docker Compose orchestration
+
+## License
+
+This project is licensed under the MIT License - see the LICENSE.md file for details.
+
+## Acknowledgments
+
