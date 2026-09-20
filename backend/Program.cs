@@ -16,7 +16,7 @@ app.UseCors("AllowAll");
 app.MapGet("/api/budget", () => 
 {
     return new[] {
-        new { Id = 1, Category = "Groceries", Amount = 150.50 },
+        new { Id = 1, Category = "Groceries", Amount = 160.50 },
         new { Id = 2, Category = "Utilities", Amount = 85.00 }
     };
 });
