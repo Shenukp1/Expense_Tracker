@@ -12,11 +12,11 @@ Budget Tracker is a microservices-based application designed to help you organiz
 
 * **Operating System**: Linux, macOS, or Windows (via WSL2)
 * **Local Development(Optional)**: [Nix](https://nixos.org/) with Flakes enabled (provides .NET 8 SDK, Node.js 22, and TypeScript language server)
-* **Deployment(Required)**: [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/)
+* **Deployment(Required)**: [Docker](https://docs.docker.com/get-docker/)
 
 ### Installing
 
-* Clone the repository to your local machine:
+Clone the repository to your local machine:
 ```bash
 git clone https://github.com/shenuk/bugdet_tracker.git
 cd bugdet_tracker
@@ -75,8 +75,8 @@ git add <file>
 * Shenuk Perera (shenukp1)
 
 ## Version History
-
-* 0.1
+[Semantic Version](https://semver.org/) is used to define how we increment the versions of this project.
+* 0.0.1
     * Initial boilerplate release
     * C# .NET 8 Minimal API backend with CORS support
     * TypeScript React PWA with Vite and Workbox service worker
