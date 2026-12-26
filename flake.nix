@@ -4,6 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    git-hooks-nix.url = "github:cachix/git-hooks.nix";
   };
 
   outputs = inputs@{ flake-parts, ... }:
@@ -11,7 +12,9 @@
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
 
       imports = [
+        inputs.git-hooks-nix.flakeModule
         ./nix/cs-ts-env.nix
+        ./nix/pre-commit.nix
       ];
     };
 }
