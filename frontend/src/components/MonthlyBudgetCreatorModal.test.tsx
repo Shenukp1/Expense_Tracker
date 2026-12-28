@@ -1,0 +1,137 @@
+// The purpose of this file is to test the user flows of MonthlyBudgetCreatorModal
+// before wiring up editing and transaction views.
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { MonthlyBudgetCreatorModal } from "./MonthlyBudgetCreatorModal";
+
+// IMPORTANT_NOTE(shenukp1) Dec 27, 2026:
+// The modal builds its year dropdown starting from the current UTC year.
+// Deriving currentYear/nextYear dynamically prevents tests from breaking
+// when the calendar year rolls over.
+const currentYear = new Date().getUTCFullYear();
+const nextYear = currentYear + 1;
+
+describe("MonthlyBudgetCreatorModal", () => {
+  it("hides month cards and Create button until both months are chosen", async () => {
+    const user = userEvent.setup();
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onCreate={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+
+    // Pick only Start Month (January = "0") -> still hidden
+    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
+    expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+
+    // Pick End Month (February = "1") -> now revealed
+    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
+  });
+
+  it("shows a warning if the end month is earlier than the start month", async () => {
+    const user = userEvent.setup();
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onCreate={vi.fn()}
+      />,
+    );
+
+    // Start: May (4), End: Feb (1) of the same year
+    await user.selectOptions(screen.getByLabelText("Start Month"), "4");
+    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+
+    expect(
+      screen.getByText(
+        "End month must be the same as or after the start month.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+  });
+
+  it("copies the first month budget to all months and submits cleanly", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        onClose={onClose}
+        onCreate={onCreate}
+      />,
+    );
+
+    // Range: Dec (11) currentYear -> Feb (1) nextYear
+    await user.selectOptions(screen.getByLabelText("Start Month"), "11");
+    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    await user.selectOptions(
+      screen.getByLabelText("End Month year"),
+      String(nextYear),
+    );
+
+    const decInput = screen.getByLabelText(`Budget for Dec ${currentYear}`);
+    const janInput = screen.getByLabelText(`Budget for Jan ${nextYear}`);
+    const febInput = screen.getByLabelText(`Budget for Feb ${nextYear}`);
+
+    await user.type(decInput, "1200");
+    await user.click(
+      screen.getByLabelText("Copy first month's budget to all months"),
+    );
+
+    expect(janInput).toBeDisabled();
+    expect(febInput).toBeDisabled();
+    expect(janInput).toHaveValue(1200);
+    expect(febInput).toHaveValue(1200);
+
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    const createdTracker = onCreate.mock.calls[0][0];
+    expect(createdTracker.startMonthKey).toBe(`${currentYear}-12`);
+    expect(createdTracker.endMonthKey).toBe(`${nextYear}-02`);
+    expect(
+      createdTracker.months.map((m: { budget: number }) => m.budget),
+    ).toEqual([1200, 1200, 1200]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks submit and shows an error when a month budget is left blank", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onCreate={onCreate}
+      />,
+    );
+
+    // Range: Jan (0) -> Feb (1)
+    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
+    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+
+    // Fill Jan, leave Feb empty
+    await user.type(
+      screen.getByLabelText(`Budget for Jan ${currentYear}`),
+      "950",
+    );
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(
+      screen.getByText(
+        `Enter a valid budget greater than $0 for Feb ${currentYear}.`,
+      ),
+    ).toBeInTheDocument();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+});

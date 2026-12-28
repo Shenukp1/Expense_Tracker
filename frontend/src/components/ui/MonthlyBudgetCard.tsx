@@ -7,6 +7,10 @@ export interface MonthBudget {
   status: "Draft" | "Active" | "Completed";
 }
 
+interface MonthlyBudgetCardProps {
+  budget: MonthBudget;
+}
+
 export const formatMonthYear = (unixTimestampSeconds: number): string => {
   const date = new Date(unixTimestampSeconds * 1000);
   return date.toLocaleDateString("en-US", {
@@ -15,10 +19,6 @@ export const formatMonthYear = (unixTimestampSeconds: number): string => {
     timeZone: "UTC",
   });
 };
-
-interface MonthlyBudgetCardProps {
-  budget: MonthBudget;
-}
 
 export const MonthlyBudgetCard = ({ budget }: MonthlyBudgetCardProps) => {
   const spendable = budget.income - budget.plannedExpenses;

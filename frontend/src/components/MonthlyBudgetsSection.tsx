@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Card } from "./ui/Card";
 import { MonthBudget, MonthlyBudgetCard } from "./ui/MonthlyBudgetCard";
-import { CreateBudgetModal } from "./CreateBudgetModal";
+import { MonthlyBudgetCreatorModal } from "./MonthlyBudgetCreatorModal";
+import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
 
 const INITIAL_BUDGETS: MonthBudget[] = [
   {
@@ -21,17 +22,9 @@ const INITIAL_BUDGETS: MonthBudget[] = [
 ];
 
 export const MonthlyBudgetsSection = () => {
-  const [budgets, setBudgets] = useState<MonthBudget[]>(INITIAL_BUDGETS);
+  const [budgets] = useState<MonthBudget[]>(INITIAL_BUDGETS);
+  const [trackers, setTrackers] = useState<MonthlyBudgetTracker[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const handleCreateBudget = (payload: Omit<MonthBudget, "id">) => {
-    const newBudget: MonthBudget = {
-      ...payload,
-      id: crypto.randomUUID(),
-    };
-
-    setBudgets((prev) => [...prev, newBudget].sort((a, b) => a.date - b.date));
-  };
 
   return (
     <>
@@ -48,6 +41,15 @@ export const MonthlyBudgetsSection = () => {
           </button>
         }
       >
+        {trackers.length > 0 && (
+          <div className="pb-3">
+            <p className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">
+              Created {trackers.length} monthly budget tracker
+              {trackers.length === 1 ? "" : "s"} (tracker cards coming in Step
+              3).
+            </p>
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
           {budgets.map((budget) => (
             <MonthlyBudgetCard key={budget.id} budget={budget} />
@@ -55,11 +57,10 @@ export const MonthlyBudgetsSection = () => {
         </div>
       </Card>
 
-      <CreateBudgetModal
+      <MonthlyBudgetCreatorModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSubmit={handleCreateBudget}
-        existingBudgetDates={budgets.map((b) => b.date)}
+        onCreate={(tracker) => setTrackers((prev) => [...prev, tracker])}
       />
     </>
   );

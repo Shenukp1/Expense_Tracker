@@ -18,9 +18,6 @@ const StartPage = () => {
             </p>
           </div>
         </Card>
-        <Card title="Recurring Commitments" action={<button>+ Add</button>}>
-          <div>Your content goes here</div>
-        </Card>
 
         {/* Middle Component: Recurring Payments */}
         <RecurringPaymentsSection />
