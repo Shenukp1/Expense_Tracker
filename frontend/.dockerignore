@@ -1,0 +1,9 @@
+# The purpose of this file is to keep local build folders out of Docker
+# so `COPY . .` does not overwrite Alpine's `node_modules` with host binaries
+
+node_modules
+dist
+dist-ssr
+*.log
+.env
+.env.local
