@@ -1,0 +1,5 @@
+# The purpose of this file is to keep local .NET build folders out of Docker
+# so `COPY . .` does not copy host `bin/` or `obj/` into the container
+
+bin
+obj

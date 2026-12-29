@@ -13,6 +13,7 @@ Budget Tracker is a microservices-based application designed to help you organiz
 - **Operating System**: Linux, macOS, or Windows (via WSL2)
 - **Local Development(Optional)**: [Nix](https://nixos.org/) with Flakes enabled (provides .NET 8 SDK, Node.js 22, and TypeScript language server)
 - **Deployment(Required)**: [Docker](https://docs.docker.com/get-docker/)
+- **Remote Access(Optional)**: [Tailscale](https://tailscale.com/) (for accessing the PWA outside your local Wi-Fi)
 
 ### Installing
 
@@ -45,19 +46,35 @@ cd bugdet_tracker
 1. Build and run both backend and frontend containers:
 
    ```bash
-   docker-compose up --build -d
+   docker compose up --build -d
    ```
 
 2. Access the applications:
 
-- Frontend (Nginx PWA): `http://localhost` (port 80)
-- Backend API: `http://localhost:8080`
+   - Frontend (Nginx PWA): `http://localhost` (port 80)
+   - Backend API: `http://localhost/api/budget` (proxied through Nginx)
 
 3. Stop the services:
 
-```bash
-docker-compose down
-```
+   ```bash
+   docker compose down
+   ```
+
+#### Option 3: Remote Access with Tailscale
+
+1. Build, run, and expose the app over HTTPS on your tailnet:
+
+   ```bash
+   ./runTailscale.sh
+   ```
+
+2. Open the printed `https://<machine>.<tailnet>.ts.net` URL on your phone (with Tailscale enabled) and use **Add to Home Screen** / **Install app** for PWA mode.
+
+3. Stop the services and Tailscale Serve:
+
+   ```bash
+   ./runTailscale.sh --shutdown
+   ```
 
 ## Help
 

@@ -33,6 +33,9 @@ export default defineConfig({
   server: {
     port: 5173,
     host: "0.0.0.0", // Exposes the server to the local network
+    proxy: {
+      "/api": "http://localhost:8080",
+    },
   },
   test: {
     environment: "jsdom",

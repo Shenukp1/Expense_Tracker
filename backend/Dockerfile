@@ -1,21 +1,17 @@
-# Stage 1: Build Environment
+# The purpose of this Dockerfile is to restore, publish,
+# and run the C# Minimal API backend
+
+# restore dependencies and publish the compiled API binaries
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
-
-# Copy the entire Clean Architecture solution structure
+COPY backend.csproj ./
+RUN dotnet restore "backend.csproj"
 COPY . .
+RUN dotnet publish "backend.csproj" -c Release -o /app/publish
 
-# Restore dependencies explicitly targeting the Web API project
-RUN dotnet restore "src/Web/Web.csproj"
-
-# Publish the compiled API binaries
-RUN dotnet publish "src/Web/Web.csproj" -c Release -o /app/publish
-
-# Stage 2: Runtime Environment
+# run the compiled binaries in the minimal ASP.NET runtime image
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
 EXPOSE 8080
-
-# Copy only the compiled binaries into the minimal runtime image
 COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "Web.dll"]
+ENTRYPOINT ["dotnet", "backend.dll"]
