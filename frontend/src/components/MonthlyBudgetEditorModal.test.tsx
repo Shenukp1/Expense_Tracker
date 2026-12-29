@@ -1,0 +1,314 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
+import { MonthlyBudgetEditorModal } from "./MonthlyBudgetEditorModal";
+
+const makeTracker = (
+  overrides?: Partial<MonthlyBudgetTracker>,
+): MonthlyBudgetTracker => ({
+  id: "tracker-1",
+  startMonthKey: "2026-12",
+  endMonthKey: "2027-02",
+  months: [
+    {
+      monthKey: "2026-12",
+      year: 2026,
+      month: 11,
+      budget: 1200,
+      transactions: [
+        { id: "tx-1", name: "Groceries", amount: 150, type: "expense" },
+      ],
+    },
+    {
+      monthKey: "2027-01",
+      year: 2027,
+      month: 0,
+      budget: 1000,
+      transactions: [],
+    },
+    {
+      monthKey: "2027-02",
+      year: 2027,
+      month: 1,
+      budget: 1100,
+      transactions: [
+        { id: "tx-2", name: "Rent", amount: 800, type: "expense" },
+        { id: "tx-3", name: "Refund", amount: 50, type: "deposit" },
+      ],
+    },
+  ],
+  ...overrides,
+});
+
+describe("MonthlyBudgetEditorModal", () => {
+  it("renders nothing when closed or tracker is null", () => {
+    const { rerender } = render(
+      <MonthlyBudgetEditorModal
+        isOpen={false}
+        tracker={makeTracker()}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("Edit Monthly Budget Tracker")).toBeNull();
+
+    rerender(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={null}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("Edit Monthly Budget Tracker")).toBeNull();
+  });
+
+  it("pre-populates range, budgets, and transaction badges from existing tracker", () => {
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={makeTracker()}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("Start Month")).toHaveValue("11");
+    expect(screen.getByLabelText("Start Month year")).toHaveValue("2026");
+    expect(screen.getByLabelText("End Month")).toHaveValue("1");
+    expect(screen.getByLabelText("End Month year")).toHaveValue("2027");
+
+    expect(screen.getByLabelText("Budget for Dec 2026")).toHaveValue(1200);
+    expect(screen.getByLabelText("Budget for Jan 2027")).toHaveValue(1000);
+    expect(screen.getByLabelText("Budget for Feb 2027")).toHaveValue(1100);
+
+    expect(screen.getByText("1 transaction")).toBeInTheDocument();
+    expect(screen.getByText("2 transactions")).toBeInTheDocument();
+  });
+
+  it("expands the range while preserving existing budgets and transactions", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    const tracker = makeTracker();
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={tracker}
+        onClose={onClose}
+        onSave={onSave}
+      />,
+    );
+
+    // Extend end month from Feb 2027 (1) -> Mar 2027 (2)
+    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+    await user.type(screen.getByLabelText("Budget for Mar 2027"), "1300");
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const updated = onSave.mock.calls[0][0] as MonthlyBudgetTracker;
+    expect(updated.startMonthKey).toBe("2026-12");
+    expect(updated.endMonthKey).toBe("2027-03");
+    expect(updated.months.map((m) => m.monthKey)).toEqual([
+      "2026-12",
+      "2027-01",
+      "2027-02",
+      "2027-03",
+    ]);
+    expect(updated.months.map((m) => m.budget)).toEqual([
+      1200, 1000, 1100, 1300,
+    ]);
+    expect(updated.months[0].transactions).toEqual(
+      tracker.months[0].transactions,
+    );
+    expect(updated.months[2].transactions).toEqual(
+      tracker.months[2].transactions,
+    );
+    expect(updated.months[3].transactions).toEqual([]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows shrinking the range when removed months have no transactions", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    const tracker = makeTracker({
+      months: [
+        {
+          monthKey: "2026-12",
+          year: 2026,
+          month: 11,
+          budget: 1200,
+          transactions: [
+            { id: "tx-1", name: "Groceries", amount: 150, type: "expense" },
+          ],
+        },
+        {
+          monthKey: "2027-01",
+          year: 2027,
+          month: 0,
+          budget: 1000,
+          transactions: [],
+        },
+        {
+          monthKey: "2027-02",
+          year: 2027,
+          month: 1,
+          budget: 1100,
+          transactions: [],
+        },
+      ],
+    });
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={tracker}
+        onClose={onClose}
+        onSave={onSave}
+      />,
+    );
+
+    // Shrink end month from Feb 2027 (1) -> Jan 2027 (0)
+    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const updated = onSave.mock.calls[0][0] as MonthlyBudgetTracker;
+    expect(updated.endMonthKey).toBe("2027-01");
+    expect(updated.months.map((m) => m.monthKey)).toEqual([
+      "2026-12",
+      "2027-01",
+    ]);
+    expect(updated.months[0].transactions).toEqual(
+      tracker.months[0].transactions,
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks shrinking when removed months have existing transactions", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const tracker = makeTracker();
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={tracker}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    // Shrink end month from Feb 2027 (1) -> Jan 2027 (0); Feb 2027 has 2 txs
+    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+
+    expect(
+      screen.getByText(
+        "Cannot remove Feb 2027 because it has existing transactions. Move or delete those transactions first.",
+      ),
+    ).toBeInTheDocument();
+
+    const saveButton = screen.getByRole("button", { name: "Save Changes" });
+    expect(saveButton).toBeDisabled();
+    await user.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Also test multiple removed months with transactions (Dec 2026 and Feb 2027)
+    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
+    await user.selectOptions(screen.getByLabelText("Start Month year"), "2027");
+    expect(
+      screen.getByText(
+        "Cannot remove Dec 2026, Feb 2027 because they have existing transactions. Move or delete those transactions first.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+  });
+
+  it("edits month budgets without losing existing transactions", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const tracker = makeTracker();
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={tracker}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    const febInput = screen.getByLabelText("Budget for Feb 2027");
+    await user.clear(febInput);
+    await user.type(febInput, "1500.5");
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const updated = onSave.mock.calls[0][0] as MonthlyBudgetTracker;
+    expect(updated.months[2].budget).toBe(1500.5);
+    expect(updated.months[2].transactions).toEqual(
+      tracker.months[2].transactions,
+    );
+  });
+
+  it("shows warning and hides Save Changes when end month is before start month", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={makeTracker()}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    // Move End Month year back to 2026 (Feb 2026 < Dec 2026)
+    await user.selectOptions(screen.getByLabelText("End Month year"), "2026");
+
+    expect(
+      screen.getByText(
+        "End month must be the same as or after the start month.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save Changes" })).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("blocks saving and shows validation error for blank or non-positive budgets", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={makeTracker()}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    const janInput = screen.getByLabelText("Budget for Jan 2027");
+    await user.clear(janInput);
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(
+      screen.getByText("Enter a valid budget greater than $0 for Jan 2027."),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.type(janInput, "0");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(
+      screen.getByText("Enter a valid budget greater than $0 for Jan 2027."),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
