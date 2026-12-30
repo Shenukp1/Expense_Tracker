@@ -2,7 +2,8 @@ using System.Globalization;
 
 namespace backend.Services;
 
-public readonly record struct YearMonth(int Year, int Month) : IComparable<YearMonth>
+public readonly record struct DashboardYearMonth(int Year, int Month)
+    : IComparable<DashboardYearMonth>
 {
     public int TotalMonths => Year * 12 + (Month - 1);
 
@@ -10,15 +11,15 @@ public readonly record struct YearMonth(int Year, int Month) : IComparable<YearM
 
     public DateOnly LastDay => new(Year, Month, DateTime.DaysInMonth(Year, Month));
 
-    public YearMonth AddMonths(int months)
+    public DashboardYearMonth AddMonths(int months)
     {
         var total = TotalMonths + months;
         var year = total / 12;
         var month = (total % 12) + 1;
-        return new YearMonth(year, month);
+        return new DashboardYearMonth(year, month);
     }
 
-    public int CompareTo(YearMonth other) => TotalMonths.CompareTo(other.TotalMonths);
+    public int CompareTo(DashboardYearMonth other) => TotalMonths.CompareTo(other.TotalMonths);
 
     public override string ToString() => $"{Year:D4}-{Month:D2}";
 }
@@ -46,13 +47,13 @@ public sealed record AllocationRolloverResult(
 
 public static class DashboardMath
 {
-    public static YearMonth CurrentUtcYearMonth()
+    public static DashboardYearMonth CurrentUtcYearMonth()
     {
         var now = DateTimeOffset.UtcNow;
-        return new YearMonth(now.Year, now.Month);
+        return new DashboardYearMonth(now.Year, now.Month);
     }
 
-    public static bool TryParseYearMonth(string? value, out YearMonth result)
+    public static bool TryParseYearMonth(string? value, out DashboardYearMonth result)
     {
         result = default;
         if (string.IsNullOrWhiteSpace(value))
@@ -86,13 +87,16 @@ public static class DashboardMath
             return false;
         }
 
-        result = new YearMonth(year, month);
+        result = new DashboardYearMonth(year, month);
         return true;
     }
 
-    public static List<YearMonth> EnumerateMonths(YearMonth from, YearMonth to)
+    public static List<DashboardYearMonth> EnumerateMonths(
+        DashboardYearMonth from,
+        DashboardYearMonth to
+    )
     {
-        var months = new List<YearMonth>();
+        var months = new List<DashboardYearMonth>();
         for (var cursor = from; cursor.CompareTo(to) <= 0; cursor = cursor.AddMonths(1))
         {
             months.Add(cursor);
@@ -195,13 +199,13 @@ public static class DashboardMath
         return dates;
     }
 
-    public static Dictionary<YearMonth, AllocationRolloverResult> ComputeRolloverMap(
+    public static Dictionary<DashboardYearMonth, AllocationRolloverResult> ComputeRolloverMap(
         IEnumerable<AllocationRolloverInput> allocations
     )
     {
         var ordered = allocations.OrderBy(a => a.Year).ThenBy(a => a.Month).ToList();
 
-        var results = new Dictionary<YearMonth, AllocationRolloverResult>(ordered.Count);
+        var results = new Dictionary<DashboardYearMonth, AllocationRolloverResult>(ordered.Count);
         Guid? previousTrackerId = null;
         var runningRollover = 0m;
 
@@ -215,7 +219,7 @@ public static class DashboardMath
             var netSpent = allocation.Expenses - allocation.Deposits;
             var remaining = effectiveBudget - netSpent;
 
-            var ym = new YearMonth(allocation.Year, allocation.Month);
+            var ym = new DashboardYearMonth(allocation.Year, allocation.Month);
             results[ym] = new AllocationRolloverResult(
                 allocation.Year,
                 allocation.Month,

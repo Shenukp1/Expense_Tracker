@@ -331,4 +331,76 @@ describe("StartPage", () => {
       ).findByText("Train Ticket"),
     ).toBeInTheDocument();
   }, 15000);
+
+  it("opens CSV modal from Budgets header and refreshes trackers on import", async () => {
+    const user = userEvent.setup();
+    const onRefreshTrackers = vi.fn().mockResolvedValue(undefined);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === "/api/csv/preview") {
+        return jsonResponse({
+          headers: ["Date", "Name", "Amount", "Type", "Category", "Notes"],
+          isAppFormat: true,
+          mapping: {
+            dateColumn: "Date",
+            nameColumn: "Name",
+            amountColumn: "Amount",
+            typeColumn: "Type",
+            categoryColumn: "Category",
+            notesColumn: "Notes",
+            invertAmounts: false,
+          },
+          readyRows: [
+            {
+              rowNumber: 2,
+              date: "2026-12-03",
+              name: "Imported Coffee",
+              amount: 5.5,
+              type: "expense",
+              categoryName: "Dining",
+              notes: null,
+            },
+          ],
+          skippedRows: [],
+          errorRows: [],
+        });
+      }
+      if (url === "/api/csv/import") {
+        return jsonResponse({ importedCount: 1, skippedCount: 0 });
+      }
+      return jsonResponse([]);
+    });
+
+    render(
+      <StartPage
+        embedded
+        trackers={[]}
+        onRefreshTrackers={onRefreshTrackers}
+        currencyCode="CAD"
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Import / Export CSV" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "CSV Import & Export" }),
+    ).toBeInTheDocument();
+
+    const file = new File(
+      ["Date,Name,Amount,Type,Category,Notes\n2026-12-03,Imported Coffee,5.50,expense,Dining,"],
+      "export.csv",
+      { type: "text/csv" },
+    );
+    await user.upload(screen.getByLabelText("Choose CSV file"), file);
+    await user.click(
+      await screen.findByRole("button", { name: "Import 1 Transaction" }),
+    );
+
+    expect(
+      await screen.findByText("Imported 1 transaction."),
+    ).toBeInTheDocument();
+    expect(onRefreshTrackers).toHaveBeenCalledTimes(1);
+  });
 });

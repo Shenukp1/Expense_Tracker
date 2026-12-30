@@ -590,6 +590,7 @@ export const SettingsPage = () => {
       <CsvImportExportModal
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
+        currencyCode={activeCurrency}
         onImported={() => void loadCategories()}
       />
     </div>

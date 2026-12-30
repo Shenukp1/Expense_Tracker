@@ -20,7 +20,7 @@ public static class DashboardEndpoints
                     CancellationToken ct
                 ) =>
                 {
-                    YearMonth targetMonth;
+                    DashboardYearMonth targetMonth;
                     if (string.IsNullOrWhiteSpace(month))
                     {
                         targetMonth = DashboardMath.CurrentUtcYearMonth();
@@ -297,8 +297,8 @@ public static class DashboardEndpoints
                 ) =>
                 {
                     var current = DashboardMath.CurrentUtcYearMonth();
-                    YearMonth toMonth = current;
-                    YearMonth fromMonth = current.AddMonths(-5);
+                    DashboardYearMonth toMonth = current;
+                    DashboardYearMonth fromMonth = current.AddMonths(-5);
 
                     if (
                         !string.IsNullOrWhiteSpace(to)
@@ -422,7 +422,7 @@ public static class DashboardEndpoints
     private static async Task<List<AllocationRolloverInput>> LoadAllocationInputsAsync(
         NpgsqlConnection conn,
         Guid userId,
-        YearMonth upToMonth,
+        DashboardYearMonth upToMonth,
         CancellationToken ct
     )
     {

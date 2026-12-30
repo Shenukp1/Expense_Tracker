@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from "react";
+import type { CurrencyCode } from "../api/auth";
 import { ApiError } from "../api/client";
 import {
   downloadCsvExport,
@@ -8,12 +9,13 @@ import {
   type CsvImportResponse,
   type CsvPreviewResponse,
 } from "../api/csv";
-import { useAuth } from "../context/AuthContext";
+import { formatCurrency } from "../utils/currency";
 
 interface CsvImportExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onImported?: (result: CsvImportResponse) => void;
+  currencyCode?: CurrencyCode;
 }
 
 const EMPTY_MAPPING: CsvColumnMapping = {
@@ -57,8 +59,9 @@ export const CsvImportExportModal = ({
   isOpen,
   onClose,
   onImported,
+  currencyCode = "USD",
 }: CsvImportExportModalProps) => {
-  const { formatAmount } = useAuth();
+  const formatAmount = (amount: number) => formatCurrency(amount, currencyCode);
 
   const [exportFrom, setExportFrom] = useState("");
   const [exportTo, setExportTo] = useState("");

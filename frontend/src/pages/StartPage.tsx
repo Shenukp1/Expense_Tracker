@@ -12,6 +12,7 @@ import {
   AddTransactionModal,
   TransactionFormPayload,
 } from "../components/AddTransactionModal";
+import { CsvImportExportModal } from "../components/CsvImportExportModal";
 import { MonthlyBudgetsSection } from "../components/MonthlyBudgetsSection";
 import { TransactionSearchPanel } from "../components/TransactionSearchPanel";
 import { BottomDock, BottomDockTab } from "../components/ui/BottomDock";
@@ -61,6 +62,7 @@ const StartPage = ({
   const [searchRefreshKey, setSearchRefreshKey] = useState(0);
   const [editingSearchTx, setEditingSearchTx] =
     useState<BudgetTransaction | null>(null);
+  const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
 
   const trackers = controlledTrackers ?? internalTrackers;
   const setTrackers = onTrackersChange ?? setInternalTrackers;
@@ -135,16 +137,28 @@ const StartPage = ({
 
   const budgetsContent = (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1.5">
-        {!embedded && (
-          <span className="font-serif italic text-sm text-stone-muted">
-            budget tracker
-          </span>
-        )}
-        <h1 className="font-serif text-3xl sm:text-4xl text-ink tracking-tight">
-          Monthly Budgets.
-        </h1>
-        <p className="text-xs sm:text-sm text-stone-muted">{budgetsSummary}</p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1.5">
+          {!embedded && (
+            <span className="font-serif italic text-sm text-stone-muted">
+              budget tracker
+            </span>
+          )}
+          <h1 className="font-serif text-3xl sm:text-4xl text-ink tracking-tight">
+            Monthly Budgets.
+          </h1>
+          <p className="text-xs sm:text-sm text-stone-muted">
+            {budgetsSummary}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsCsvModalOpen(true)}
+          className="min-h-10 px-4 py-2 rounded-full border border-sand bg-ivory hover:bg-cream-subtle text-ink-soft text-xs font-medium transition-colors cursor-pointer"
+        >
+          Import / Export CSV
+        </button>
       </header>
 
       <main className="flex flex-col gap-6">
@@ -191,6 +205,13 @@ const StartPage = ({
           onDelete={(id) => handleDeleteSearchTx(id)}
         />
       )}
+
+      <CsvImportExportModal
+        isOpen={isCsvModalOpen}
+        onClose={() => setIsCsvModalOpen(false)}
+        currencyCode={currencyCode}
+        onImported={() => void syncTrackers()}
+      />
     </div>
   );
 
