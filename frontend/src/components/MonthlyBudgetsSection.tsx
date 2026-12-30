@@ -1,3 +1,6 @@
+// The purpose of this file is to coordinate the tracker card grid, create/edit/
+// transaction modals, and API refreshes for the Monthly Budgets section.
+
 import { useState } from "react";
 import type { CurrencyCode } from "../api/auth";
 import type { CategoryDto } from "../api/categories";
@@ -83,6 +86,9 @@ export const MonthlyBudgetsSection = ({
       ? (trackers.find((t) => t.id === transactionsTrackerId) ?? null)
       : null;
 
+  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+  // Reload all trackers after every mutation instead of patching one card locally,
+  // because editing one month or transaction can shift signed rollover on later cards.
   const syncTrackers = async () => {
     if (onRefreshTrackers) {
       await onRefreshTrackers();
@@ -108,6 +114,7 @@ export const MonthlyBudgetsSection = ({
     await syncTrackers();
   };
 
+  // Fall back to matching by monthKey if a local month object has no server id yet.
   const resolveMonthAllocationId = (
     payload: TransactionFormPayload,
   ): string | undefined => {

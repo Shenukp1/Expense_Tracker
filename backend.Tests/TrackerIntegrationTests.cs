@@ -1,3 +1,7 @@
+// The purpose of this file is to integration test tracker and transaction API
+// endpoints against PostgreSQL, covering overlaps, rollover, search escaping,
+// and strict per-user isolation.
+
 using System.Net;
 using System.Net.Http.Json;
 using backend.Models;

@@ -1,3 +1,6 @@
+// The purpose of this file is to integration test MonthlyBudgetsSection end to end
+// with an in-memory API covering rollover, blocked shrinks, moving transactions, and shrinking safely.
+
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

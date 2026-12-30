@@ -1,3 +1,6 @@
+// The purpose of this file is to render keyword, category, type, and date-range
+// search controls and results for a user's transactions.
+
 import { useEffect, useId, useState } from "react";
 import type { CurrencyCode } from "../api/auth";
 import type { CategoryDto } from "../api/categories";
@@ -46,6 +49,9 @@ export const TransactionSearchPanel = ({
     q.trim() || categoryId || type || from || to,
   );
 
+  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+  // Debounce keyword typing (150ms) and abort stale requests with AbortController
+  // so slower earlier responses can never overwrite newer filter results.
   useEffect(() => {
     const controller = new AbortController();
     const delay = q.trim().length > 0 ? 150 : 0;

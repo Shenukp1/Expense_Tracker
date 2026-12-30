@@ -1,3 +1,6 @@
+// The purpose of this file is to define the DTOs, DB row mappings, validation
+// records, and mutation result types for monthly budget trackers and transactions.
+
 using backend.Services;
 
 namespace backend.Models;
@@ -20,7 +23,7 @@ public sealed record MonthAllocationDto(
     Guid TrackerId,
     string MonthKey,
     int Year,
-    int Month,
+    int Month, // 0..11 in API JSON to match existing frontend helpers (DB rows store 1..12).
     decimal Budget,
     decimal RolloverIn,
     decimal EffectiveBudget,

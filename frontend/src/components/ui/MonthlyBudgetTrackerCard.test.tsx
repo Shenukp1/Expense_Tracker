@@ -1,3 +1,6 @@
+// The purpose of this file is to test MonthlyBudgetTrackerCard budget math,
+// rollover badges, currency formatting, over-budget states, and click/keyboard actions.
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

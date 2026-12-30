@@ -1,3 +1,6 @@
+// The purpose of this file is to expose authenticated /api/trackers endpoints
+// and validate tracker date ranges and per-month budget amounts.
+
 using System.Globalization;
 using backend.Middleware;
 using backend.Models;
@@ -109,6 +112,7 @@ public static class TrackerEndpoints
             .RequireAuth();
     }
 
+    // Parses YYYY-MM into 1-indexed DB month numbers (1..12); API responses convert back to 0..11.
     internal static bool TryParseMonthKey(string? raw, out YearMonth yearMonth)
     {
         yearMonth = default!;
@@ -176,6 +180,7 @@ public static class TrackerEndpoints
         while (cursor.CompareTo(end) <= 0)
         {
             expectedMonths.Add(cursor);
+            // Cap ranges at 10 years so a mistyped year cannot generate an unbounded allocation batch.
             if (expectedMonths.Count > 120)
             {
                 return (null, "Tracker range cannot exceed 120 months.");

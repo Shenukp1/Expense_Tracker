@@ -1,8 +1,14 @@
+// The purpose of this file is to provide typed API helpers for budget trackers
+// and transaction search and CRUD endpoints.
+
 import {
   BudgetTransaction,
   MonthlyBudgetTracker,
   TransactionType,
 } from "../types/monthlyBudgets";
+// The purpose of this file is to provide typed API helpers for budget trackers
+// and transaction search and CRUD endpoints.
+
 import { apiFetch } from "./client";
 
 export interface MonthBudgetInput {
@@ -36,6 +42,7 @@ export interface TransactionSearchParams {
   to?: string;
 }
 
+// Strip computed rollover and transaction fields so saves send only editable inputs.
 export const toSaveTrackerPayload = (
   tracker: MonthlyBudgetTracker,
 ): SaveTrackerPayload => ({
@@ -71,6 +78,7 @@ export const updateTracker = (
 export const deleteTracker = (id: string): Promise<void> =>
   apiFetch<void>(`/api/trackers/${id}`, { method: "DELETE" });
 
+// Accepts an AbortSignal so callers can cancel stale requests while typing filters.
 export const searchTransactions = (
   params: TransactionSearchParams = {},
   signal?: AbortSignal,

@@ -1,3 +1,6 @@
+// The purpose of this file is to expose authenticated /api/transactions endpoints
+// and validate search filters and transaction create/update payloads.
+
 using System.Globalization;
 using backend.Middleware;
 using backend.Models;
@@ -230,6 +233,7 @@ public static class TransactionEndpoints
             return (null, "Transaction type must be 'expense' or 'deposit'.");
         }
 
+        // Accept either monthAllocationId or monthKey so callers can target a month either way.
         YearMonth? month = null;
         if (request.MonthAllocationId is null || request.MonthAllocationId == Guid.Empty)
         {
@@ -250,6 +254,7 @@ public static class TransactionEndpoints
             month = parsedMonth;
         }
 
+        // Default blank dates to the first of the target month (or today UTC if only allocation ID was sent).
         DateOnly occurredOn;
         if (string.IsNullOrWhiteSpace(request.OccurredOn))
         {

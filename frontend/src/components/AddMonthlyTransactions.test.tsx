@@ -1,3 +1,6 @@
+// The purpose of this file is to test AddMonthlyTransactions and AddTransactionModal
+// flows, including CRUD, month moves, validation, rollover display, and multi-tracker switching.
+
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

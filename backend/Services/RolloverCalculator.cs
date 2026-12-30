@@ -1,3 +1,6 @@
+// The purpose of this file is to compute monthly budget trackers and signed
+// rollover balances dynamically across all months for a user.
+
 using backend.Models;
 
 namespace backend.Services;
@@ -6,6 +9,10 @@ public static class RolloverCalculator
 {
     public static string FormatMonthKey(int year, int dbMonth) => $"{year:D4}-{dbMonth:D2}";
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Signed rollover is computed dynamically here instead of stored on month rows.
+    // That way editing any past budget or transaction automatically recalculates
+    // every downstream month without risking stale cached balances.
     public static IReadOnlyList<MonthlyBudgetTrackerDto> ComputeTrackers(
         IReadOnlyList<TrackerRow> trackers,
         IReadOnlyList<MonthAllocationRow> allocations,
@@ -38,6 +45,9 @@ public static class RolloverCalculator
                 continue;
             }
 
+            // Inside one tracker, balance always flows month to month. Across trackers
+            // (including empty gap months between them), carryOverFromPrevious chooses
+            // whether to bridge the previous ending balance forward or reset to zero.
             decimal rolloverIn;
             if (previousEndingBalance is null)
             {
@@ -85,6 +95,7 @@ public static class RolloverCalculator
                 allocation.TrackerId,
                 FormatMonthKey(allocation.Year, allocation.Month),
                 allocation.Year,
+                // Convert DB month (1..12) to zero-indexed (0..11) for frontend helpers.
                 allocation.Month - 1,
                 allocation.BudgetAmount,
                 rolloverIn,

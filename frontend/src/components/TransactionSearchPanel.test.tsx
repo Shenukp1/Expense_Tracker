@@ -1,3 +1,6 @@
+// The purpose of this file is to test TransactionSearchPanel query filters,
+// clear controls, empty/error states, and edit/delete callbacks.
+
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

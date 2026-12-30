@@ -1,3 +1,6 @@
+// The purpose of this file is to unit test dynamic signed rollover calculations,
+// gap-month carry-over behavior, and zero-indexed month DTO output.
+
 using backend.Models;
 using backend.Services;
 using Xunit;
@@ -313,7 +316,7 @@ public sealed class RolloverCalculatorTests
         Assert.Equal(100m, before[1].Months[0].RolloverIn);
         Assert.Equal(1100m, before[1].Months[0].EffectiveBudget);
 
-        // Increase Jan budget from 1000 to 600 (now a -300 deficit)
+        // Lower Jan budget from 1000 to 600 (now a -300 deficit)
         var editedAllocations = new List<MonthAllocationRow>
         {
             new()
