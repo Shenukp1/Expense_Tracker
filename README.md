@@ -100,6 +100,16 @@ git add <file>
 
 - **Local dev URL**: When using `./runLocalDevelopment.sh`, PostgreSQL runs in `.pgdata/`, `INVITE_CODE` defaults to `dev-invite`, and the backend health check is at `http://localhost:8080/api/health`.
 
+- **Changing Postgres credentials later**: `POSTGRES_DB` and `POSTGRES_USER` are optional to change (defaults work fine), and Postgres only reads `.env` on the first run when `pgdata` is empty. Editing `POSTGRES_PASSWORD` in `.env` later will not delete your data, but the backend will fail to connect until Postgres matches:
+  - **Keep your data**: update the password inside Postgres, update `.env`, then restart `backend`:
+
+    ```bash
+    docker compose exec postgres psql -U budget -d budget_tracker -c "ALTER USER budget WITH PASSWORD '<new-password>';"
+    docker compose up -d backend
+    ```
+
+  - **Wipe & start fresh**: run `docker compose down -v` (deletes all saved DB data), update `.env`, then run `docker compose up -d`.
+
 - **Reset a user password**: Run the admin command against the backend container (revokes all active sessions for that user):
 
 ```bash
