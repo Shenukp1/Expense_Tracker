@@ -25,7 +25,7 @@ public sealed class PostgresTestFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         // Prefer the Compose Postgres service when running in Docker; otherwise start Testcontainers.
-        var externalDbUrl = Environment.GetEnvironmentVariable("TEST_DATABASE_URL");
+        string? externalDbUrl = Environment.GetEnvironmentVariable("TEST_DATABASE_URL");
         if (!string.IsNullOrWhiteSpace(externalDbUrl))
         {
             ConnectionString = DbInitializer.NormalizeConnectionString(externalDbUrl);
@@ -93,12 +93,12 @@ public sealed class PostgresTestFixture : IAsyncLifetime
         await using var conn = new NpgsqlConnection(ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
-        foreach (var (name, value) in args)
+        foreach ((string name, object value) in args)
         {
             cmd.Parameters.AddWithValue(name, value);
         }
 
-        var result = await cmd.ExecuteScalarAsync();
+        object? result = await cmd.ExecuteScalarAsync();
         if (result is null or DBNull)
         {
             return default;
@@ -113,7 +113,7 @@ public sealed class PostgresTestFixture : IAsyncLifetime
         await using var conn = new NpgsqlConnection(ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
-        await using var reader = await cmd.ExecuteReaderAsync();
+        await using NpgsqlDataReader reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
             values.Add(reader.GetString(0));

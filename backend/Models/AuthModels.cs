@@ -45,6 +45,8 @@ public sealed class CategoryDto
 
 public sealed record CategoryRequest(string? Name);
 
+public sealed record HealthResponse(string Status);
+
 public sealed record ErrorResponse(string Error);
 
 public sealed record AuthSettings(string InviteCode, bool CookieSecure);

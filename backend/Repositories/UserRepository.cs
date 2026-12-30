@@ -8,7 +8,7 @@ namespace backend.Repositories;
 
 public sealed class UserRepository(NpgsqlDataSource dataSource)
 {
-    public static readonly string[] DefaultCategories =
+    public static readonly IReadOnlyList<string> DefaultCategories =
     [
         "Groceries",
         "Housing",
@@ -25,7 +25,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         // Match usernames case-insensitively to align with `uq_users_username_lower`.
         const string sql = """
             SELECT id, username, password_hash, currency_code, created_at, updated_at
@@ -40,7 +40,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
 
     public async Task<UserRecord?> GetByIdAsync(Guid userId, CancellationToken ct = default)
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             SELECT id, username, password_hash, currency_code, created_at, updated_at
             FROM users
@@ -61,8 +61,8 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlTransaction tx = await conn.BeginTransactionAsync(ct);
 
         const string insertUserSql = """
             INSERT INTO users (username, password_hash)
@@ -84,7 +84,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
             VALUES (@UserId, @Name);
             """;
 
-        foreach (var categoryName in DefaultCategories)
+        foreach (string categoryName in DefaultCategories)
         {
             await conn.ExecuteAsync(
                 new CommandDefinition(
@@ -107,7 +107,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             INSERT INTO sessions (user_id, token_hash, expires_at)
             VALUES (@UserId, @TokenHash, @ExpiresAt);
@@ -132,7 +132,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             SELECT s.id AS session_id, u.id AS user_id, u.username, u.currency_code, s.expires_at
             FROM sessions s
@@ -151,7 +151,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             UPDATE sessions
             SET last_seen_at = NOW(), expires_at = @ExpiresAt
@@ -172,7 +172,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = "DELETE FROM sessions WHERE token_hash = @TokenHash;";
         await conn.ExecuteAsync(
             new CommandDefinition(sql, new { TokenHash = tokenHash }, cancellationToken: ct)
@@ -181,7 +181,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
 
     public async Task DeleteAllSessionsForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = "DELETE FROM sessions WHERE user_id = @UserId;";
         await conn.ExecuteAsync(
             new CommandDefinition(sql, new { UserId = userId }, cancellationToken: ct)
@@ -194,7 +194,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             DELETE FROM sessions
             WHERE user_id = @UserId AND id <> @KeepSessionId;
@@ -215,7 +215,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             UPDATE users
             SET password_hash = @PasswordHash, updated_at = NOW()
@@ -237,7 +237,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             UPDATE users
             SET currency_code = @CurrencyCode, updated_at = NOW()

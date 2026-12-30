@@ -19,10 +19,10 @@ public static class AuthEndpoints
             {
                 try
                 {
-                    await using var conn = await dataSource.OpenConnectionAsync(ct);
+                    await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
                     await using var cmd = new NpgsqlCommand("SELECT 1", conn);
                     await cmd.ExecuteScalarAsync(ct);
-                    return Results.Ok(new { status = "ok" });
+                    return Results.Ok(new HealthResponse("ok"));
                 }
                 catch
                 {
@@ -53,20 +53,22 @@ public static class AuthEndpoints
                     );
                 }
 
-                var (username, usernameError) = AuthService.ValidateUsername(request.Username);
+                (string username, string? usernameError) = AuthService.ValidateUsername(
+                    request.Username
+                );
                 if (usernameError is not null)
                 {
                     return Results.BadRequest(new ErrorResponse(usernameError));
                 }
 
-                var passwordError = AuthService.ValidatePassword(request.Password);
+                string? passwordError = AuthService.ValidatePassword(request.Password);
                 if (passwordError is not null)
                 {
                     return Results.BadRequest(new ErrorResponse(passwordError));
                 }
 
                 var tempUser = new UserRecord { Username = username };
-                var passwordHash = authService.HashPassword(tempUser, request.Password!);
+                string passwordHash = authService.HashPassword(tempUser, request.Password!);
 
                 UserRecord created;
                 try
@@ -83,9 +85,9 @@ public static class AuthEndpoints
                     return Results.Conflict(new ErrorResponse("Username is already taken."));
                 }
 
-                var token = AuthService.GenerateSessionToken();
-                var tokenHash = AuthService.HashToken(token);
-                var expiresAt = DateTimeOffset.UtcNow.Add(AuthService.SessionDuration);
+                string token = AuthService.GenerateSessionToken();
+                string tokenHash = AuthService.HashToken(token);
+                DateTimeOffset expiresAt = DateTimeOffset.UtcNow.Add(AuthService.SessionDuration);
 
                 await userRepository.CreateSessionAsync(created.Id, tokenHash, expiresAt, ct);
                 httpContext.Response.Cookies.Append(
@@ -109,8 +111,8 @@ public static class AuthEndpoints
                 CancellationToken ct
             ) =>
             {
-                var username = request.Username?.Trim() ?? string.Empty;
-                var password = request.Password ?? string.Empty;
+                string username = request.Username?.Trim() ?? string.Empty;
+                string password = request.Password ?? string.Empty;
                 if (username.Length == 0 || password.Length == 0)
                 {
                     return Results.Json(
@@ -119,7 +121,7 @@ public static class AuthEndpoints
                     );
                 }
 
-                var user = await userRepository.GetByUsernameAsync(username, ct);
+                UserRecord? user = await userRepository.GetByUsernameAsync(username, ct);
                 if (user is null)
                 {
                     return Results.Json(
@@ -128,7 +130,10 @@ public static class AuthEndpoints
                     );
                 }
 
-                var verification = authService.VerifyPassword(user, password);
+                PasswordVerificationResult verification = authService.VerifyPassword(
+                    user,
+                    password
+                );
                 if (verification == PasswordVerificationResult.Failed)
                 {
                     return Results.Json(
@@ -140,13 +145,13 @@ public static class AuthEndpoints
                 // Upgrade legacy password hashes transparently after a valid login.
                 if (verification == PasswordVerificationResult.SuccessRehashNeeded)
                 {
-                    var rehashed = authService.HashPassword(user, password);
+                    string rehashed = authService.HashPassword(user, password);
                     await userRepository.UpdatePasswordHashAsync(user.Id, rehashed, ct);
                 }
 
-                var token = AuthService.GenerateSessionToken();
-                var tokenHash = AuthService.HashToken(token);
-                var expiresAt = DateTimeOffset.UtcNow.Add(AuthService.SessionDuration);
+                string token = AuthService.GenerateSessionToken();
+                string tokenHash = AuthService.HashToken(token);
+                DateTimeOffset expiresAt = DateTimeOffset.UtcNow.Add(AuthService.SessionDuration);
 
                 await userRepository.CreateSessionAsync(user.Id, tokenHash, expiresAt, ct);
                 httpContext.Response.Cookies.Append(
@@ -169,12 +174,12 @@ public static class AuthEndpoints
             ) =>
             {
                 // Fall back to hashing the raw cookie if middleware didn't find an active session row.
-                var tokenHash = httpContext.GetAuthenticatedTokenHash();
+                string? tokenHash = httpContext.GetAuthenticatedTokenHash();
                 if (
                     tokenHash is null
                     && httpContext.Request.Cookies.TryGetValue(
                         AuthService.SessionCookieName,
-                        out var rawToken
+                        out string? rawToken
                     )
                     && !string.IsNullOrWhiteSpace(rawToken)
                 )
@@ -205,7 +210,7 @@ public static class AuthEndpoints
                     CancellationToken ct
                 ) =>
                 {
-                    var user = httpContext.GetAuthenticatedUser()!;
+                    UserDto user = httpContext.GetAuthenticatedUser()!;
                     await userRepository.DeleteAllSessionsForUserAsync(user.Id, ct);
 
                     httpContext.Response.Cookies.Delete(
@@ -241,14 +246,14 @@ public static class AuthEndpoints
                         );
                     }
 
-                    var newPasswordError = AuthService.ValidatePassword(request.NewPassword);
+                    string? newPasswordError = AuthService.ValidatePassword(request.NewPassword);
                     if (newPasswordError is not null)
                     {
                         return Results.BadRequest(new ErrorResponse(newPasswordError));
                     }
 
-                    var currentUser = httpContext.GetAuthenticatedUser()!;
-                    var userRecord = await userRepository.GetByIdAsync(currentUser.Id, ct);
+                    UserDto currentUser = httpContext.GetAuthenticatedUser()!;
+                    UserRecord? userRecord = await userRepository.GetByIdAsync(currentUser.Id, ct);
                     if (userRecord is null)
                     {
                         return Results.Json(
@@ -268,11 +273,11 @@ public static class AuthEndpoints
                         );
                     }
 
-                    var newHash = authService.HashPassword(userRecord, request.NewPassword!);
+                    string newHash = authService.HashPassword(userRecord, request.NewPassword!);
                     await userRepository.UpdatePasswordHashAsync(userRecord.Id, newHash, ct);
 
                     // Revoke all other devices while keeping the current session signed in.
-                    var currentSessionId = httpContext.GetAuthenticatedSessionId();
+                    Guid? currentSessionId = httpContext.GetAuthenticatedSessionId();
                     if (currentSessionId is Guid keepSessionId)
                     {
                         await userRepository.DeleteOtherSessionsForUserAsync(
@@ -296,7 +301,7 @@ public static class AuthEndpoints
                     CancellationToken ct
                 ) =>
                 {
-                    var (currencyCode, error) = AuthService.ValidateCurrencyCode(
+                    (string currencyCode, string? error) = AuthService.ValidateCurrencyCode(
                         request.CurrencyCode
                     );
                     if (error is not null)
@@ -304,8 +309,8 @@ public static class AuthEndpoints
                         return Results.BadRequest(new ErrorResponse(error));
                     }
 
-                    var currentUser = httpContext.GetAuthenticatedUser()!;
-                    var updated = await userRepository.UpdateCurrencyAsync(
+                    UserDto currentUser = httpContext.GetAuthenticatedUser()!;
+                    UserRecord? updated = await userRepository.UpdateCurrencyAsync(
                         currentUser.Id,
                         currencyCode,
                         ct

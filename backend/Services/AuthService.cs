@@ -22,7 +22,7 @@ public sealed class AuthService
 
     public static string GenerateSessionToken()
     {
-        var bytes = RandomNumberGenerator.GetBytes(32);
+        byte[] bytes = RandomNumberGenerator.GetBytes(32);
         return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
@@ -31,7 +31,7 @@ public sealed class AuthService
     // leak never exposes usable `sid` cookies.
     public static string HashToken(string token)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
@@ -45,14 +45,14 @@ public sealed class AuthService
         // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
         // Compare SHA-256 digests with FixedTimeEquals so invite-code verification
         // runs in constant time and does not leak length differences.
-        var providedHash = SHA256.HashData(Encoding.UTF8.GetBytes(providedCode));
-        var configuredHash = SHA256.HashData(Encoding.UTF8.GetBytes(configuredCode));
+        byte[] providedHash = SHA256.HashData(Encoding.UTF8.GetBytes(providedCode));
+        byte[] configuredHash = SHA256.HashData(Encoding.UTF8.GetBytes(configuredCode));
         return CryptographicOperations.FixedTimeEquals(providedHash, configuredHash);
     }
 
     public static (string Username, string? Error) ValidateUsername(string? username)
     {
-        var trimmed = username?.Trim() ?? string.Empty;
+        string trimmed = username?.Trim() ?? string.Empty;
         if (trimmed.Length < 3 || trimmed.Length > 50)
         {
             return (string.Empty, "Username must be between 3 and 50 characters.");
@@ -73,7 +73,7 @@ public sealed class AuthService
 
     public static (string CurrencyCode, string? Error) ValidateCurrencyCode(string? currencyCode)
     {
-        var normalized = currencyCode?.Trim().ToUpperInvariant() ?? string.Empty;
+        string normalized = currencyCode?.Trim().ToUpperInvariant() ?? string.Empty;
         if (normalized is not ("USD" or "CAD"))
         {
             return (string.Empty, "Currency code must be USD or CAD.");
@@ -84,7 +84,7 @@ public sealed class AuthService
 
     public static (string Name, string? Error) ValidateCategoryName(string? name)
     {
-        var trimmed = name?.Trim() ?? string.Empty;
+        string trimmed = name?.Trim() ?? string.Empty;
         if (trimmed.Length < 1 || trimmed.Length > 60)
         {
             return (string.Empty, "Category name must be between 1 and 60 characters.");

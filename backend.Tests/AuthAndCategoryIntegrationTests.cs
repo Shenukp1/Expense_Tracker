@@ -20,8 +20,8 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task Health_ReturnsOk()
     {
-        using var client = fixture.CreateCookieClient();
-        var response = await client.GetAsync("/api/health");
+        using HttpClient client = fixture.CreateCookieClient();
+        HttpResponseMessage response = await client.GetAsync("/api/health");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -29,8 +29,8 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task Schema_ContainsAllElevenTables()
     {
-        var expected = new[]
-        {
+        string[] expected =
+        [
             "categories",
             "income_streams",
             "month_allocations",
@@ -42,9 +42,9 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
             "sessions",
             "transactions",
             "users",
-        };
+        ];
 
-        var actual = await fixture.QueryColumnAsync(
+        List<string> actual = await fixture.QueryColumnAsync(
             """
             SELECT table_name
             FROM information_schema.tables
@@ -59,7 +59,7 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task UnauthenticatedRequests_Return401()
     {
-        using var client = fixture.CreateCookieClient();
+        using HttpClient client = fixture.CreateCookieClient();
 
         Assert.Equal(
             HttpStatusCode.Unauthorized,
@@ -74,14 +74,17 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
             (
                 await client.PutAsJsonAsync(
                     "/api/account/password",
-                    new { currentPassword = "password123", newPassword = "newpassword123" }
+                    new ChangePasswordRequest("password123", "newpassword123")
                 )
             ).StatusCode
         );
         Assert.Equal(
             HttpStatusCode.Unauthorized,
             (
-                await client.PutAsJsonAsync("/api/account/currency", new { currencyCode = "CAD" })
+                await client.PutAsJsonAsync(
+                    "/api/account/currency",
+                    new UpdateCurrencyRequest("CAD")
+                )
             ).StatusCode
         );
         Assert.Equal(
@@ -93,15 +96,10 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task Register_RejectsInvalidInviteCode()
     {
-        using var client = fixture.CreateCookieClient();
-        var response = await client.PostAsJsonAsync(
+        using HttpClient client = fixture.CreateCookieClient();
+        HttpResponseMessage response = await client.PostAsJsonAsync(
             "/api/auth/register",
-            new
-            {
-                username = "alice",
-                password = "password123",
-                inviteCode = "wrong-code",
-            }
+            new RegisterRequest("alice", "password123", "wrong-code")
         );
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -110,27 +108,17 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task Register_ValidatesUsernameAndPassword()
     {
-        using var client = fixture.CreateCookieClient();
+        using HttpClient client = fixture.CreateCookieClient();
 
-        var shortUser = await client.PostAsJsonAsync(
+        HttpResponseMessage shortUser = await client.PostAsJsonAsync(
             "/api/auth/register",
-            new
-            {
-                username = "ab",
-                password = "password123",
-                inviteCode = PostgresTestFixture.TestInviteCode,
-            }
+            new RegisterRequest("ab", "password123", PostgresTestFixture.TestInviteCode)
         );
         Assert.Equal(HttpStatusCode.BadRequest, shortUser.StatusCode);
 
-        var shortPassword = await client.PostAsJsonAsync(
+        HttpResponseMessage shortPassword = await client.PostAsJsonAsync(
             "/api/auth/register",
-            new
-            {
-                username = "alice",
-                password = "short",
-                inviteCode = PostgresTestFixture.TestInviteCode,
-            }
+            new RegisterRequest("alice", "short", PostgresTestFixture.TestInviteCode)
         );
         Assert.Equal(HttpStatusCode.BadRequest, shortPassword.StatusCode);
     }
@@ -138,15 +126,10 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task Register_CreatesUserStarterCategoriesAndHashedSessionCookie()
     {
-        using var client = fixture.CreateCookieClient();
-        var response = await client.PostAsJsonAsync(
+        using HttpClient client = fixture.CreateCookieClient();
+        HttpResponseMessage response = await client.PostAsJsonAsync(
             "/api/auth/register",
-            new
-            {
-                username = "Alice",
-                password = "password123",
-                inviteCode = PostgresTestFixture.TestInviteCode,
-            }
+            new RegisterRequest("Alice", "password123", PostgresTestFixture.TestInviteCode)
         );
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -156,19 +139,21 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
         Assert.Equal("Alice", user.Username);
         Assert.Equal("USD", user.CurrencyCode);
 
-        Assert.True(response.Headers.TryGetValues("Set-Cookie", out var setCookies));
-        var sidHeader = Assert.Single(
+        Assert.True(
+            response.Headers.TryGetValues("Set-Cookie", out IEnumerable<string>? setCookies)
+        );
+        string sidHeader = Assert.Single(
             setCookies,
             h => h.StartsWith("sid=", StringComparison.Ordinal)
         );
         Assert.Contains("httponly", sidHeader, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", sidHeader, StringComparison.OrdinalIgnoreCase);
 
-        var rawToken = sidHeader.Split(';', 2)[0]["sid=".Length..];
-        var expectedHash = Convert
+        string rawToken = sidHeader.Split(';', 2)[0]["sid=".Length..];
+        string expectedHash = Convert
             .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)))
             .ToLowerInvariant();
-        var storedHash = await fixture.QueryScalarAsync<string>(
+        string? storedHash = await fixture.QueryScalarAsync<string>(
             "SELECT token_hash FROM sessions WHERE user_id = @UserId;",
             ("UserId", user.Id)
         );
@@ -188,34 +173,34 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task Register_RejectsDuplicateUsernameCaseInsensitive()
     {
-        using var firstClient = fixture.CreateCookieClient();
-        var first = await RegisterAsync(firstClient, "Alice", "password123");
+        using HttpClient firstClient = fixture.CreateCookieClient();
+        HttpResponseMessage first = await RegisterAsync(firstClient, "Alice", "password123");
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
 
-        using var secondClient = fixture.CreateCookieClient();
-        var duplicate = await RegisterAsync(secondClient, "alice", "password456");
+        using HttpClient secondClient = fixture.CreateCookieClient();
+        HttpResponseMessage duplicate = await RegisterAsync(secondClient, "alice", "password456");
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
     }
 
     [Fact]
     public async Task Login_Logout_AndLogoutAll_WorkEndToEnd()
     {
-        using var deviceA = fixture.CreateCookieClient();
+        using HttpClient deviceA = fixture.CreateCookieClient();
         Assert.Equal(
             HttpStatusCode.Created,
             (await RegisterAsync(deviceA, "Alice", "password123")).StatusCode
         );
 
-        using var deviceB = fixture.CreateCookieClient();
-        var wrongPassword = await deviceB.PostAsJsonAsync(
+        using HttpClient deviceB = fixture.CreateCookieClient();
+        HttpResponseMessage wrongPassword = await deviceB.PostAsJsonAsync(
             "/api/auth/login",
-            new { username = "Alice", password = "wrong-password" }
+            new LoginRequest("Alice", "wrong-password")
         );
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
 
-        var loginB = await deviceB.PostAsJsonAsync(
+        HttpResponseMessage loginB = await deviceB.PostAsJsonAsync(
             "/api/auth/login",
-            new { username = "alice", password = "password123" }
+            new LoginRequest("alice", "password123")
         );
         Assert.Equal(HttpStatusCode.OK, loginB.StatusCode);
 
@@ -237,7 +222,7 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
             (
                 await deviceA.PostAsJsonAsync(
                     "/api/auth/login",
-                    new { username = "Alice", password = "password123" }
+                    new LoginRequest("Alice", "password123")
                 )
             ).StatusCode
         );
@@ -259,29 +244,29 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task ChangePassword_UpdatesCredentialsAndRevokesOtherSessions()
     {
-        using var deviceA = fixture.CreateCookieClient();
+        using HttpClient deviceA = fixture.CreateCookieClient();
         await RegisterAsync(deviceA, "Alice", "oldpassword123");
 
-        using var deviceB = fixture.CreateCookieClient();
+        using HttpClient deviceB = fixture.CreateCookieClient();
         Assert.Equal(
             HttpStatusCode.OK,
             (
                 await deviceB.PostAsJsonAsync(
                     "/api/auth/login",
-                    new { username = "Alice", password = "oldpassword123" }
+                    new LoginRequest("Alice", "oldpassword123")
                 )
             ).StatusCode
         );
 
-        var wrongCurrent = await deviceA.PutAsJsonAsync(
+        HttpResponseMessage wrongCurrent = await deviceA.PutAsJsonAsync(
             "/api/account/password",
-            new { currentPassword = "incorrect", newPassword = "newpassword123" }
+            new ChangePasswordRequest("incorrect", "newpassword123")
         );
         Assert.Equal(HttpStatusCode.Unauthorized, wrongCurrent.StatusCode);
 
-        var changed = await deviceA.PutAsJsonAsync(
+        HttpResponseMessage changed = await deviceA.PutAsJsonAsync(
             "/api/account/password",
-            new { currentPassword = "oldpassword123", newPassword = "newpassword123" }
+            new ChangePasswordRequest("oldpassword123", "newpassword123")
         );
         Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
 
@@ -291,13 +276,13 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
             (await deviceB.GetAsync("/api/auth/me")).StatusCode
         );
 
-        using var loginClient = fixture.CreateCookieClient();
+        using HttpClient loginClient = fixture.CreateCookieClient();
         Assert.Equal(
             HttpStatusCode.Unauthorized,
             (
                 await loginClient.PostAsJsonAsync(
                     "/api/auth/login",
-                    new { username = "Alice", password = "oldpassword123" }
+                    new LoginRequest("Alice", "oldpassword123")
                 )
             ).StatusCode
         );
@@ -306,7 +291,7 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
             (
                 await loginClient.PostAsJsonAsync(
                     "/api/auth/login",
-                    new { username = "Alice", password = "newpassword123" }
+                    new LoginRequest("Alice", "newpassword123")
                 )
             ).StatusCode
         );
@@ -315,18 +300,18 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task UpdateCurrency_SupportsUsdAndCadAndRejectsInvalid()
     {
-        using var client = fixture.CreateCookieClient();
+        using HttpClient client = fixture.CreateCookieClient();
         await RegisterAsync(client, "Alice", "password123");
 
-        var invalid = await client.PutAsJsonAsync(
+        HttpResponseMessage invalid = await client.PutAsJsonAsync(
             "/api/account/currency",
-            new { currencyCode = "EUR" }
+            new UpdateCurrencyRequest("EUR")
         );
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
 
-        var updated = await client.PutAsJsonAsync(
+        HttpResponseMessage updated = await client.PutAsJsonAsync(
             "/api/account/currency",
-            new { currencyCode = "cad" }
+            new UpdateCurrencyRequest("cad")
         );
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var dto = await updated.Content.ReadFromJsonAsync<UserDto>();
@@ -339,54 +324,63 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     [Fact]
     public async Task Categories_CrudAndDuplicateValidation()
     {
-        using var client = fixture.CreateCookieClient();
+        using HttpClient client = fixture.CreateCookieClient();
         await RegisterAsync(client, "Alice", "password123");
 
-        var create = await client.PostAsJsonAsync("/api/categories", new { name = "Pets" });
+        HttpResponseMessage create = await client.PostAsJsonAsync(
+            "/api/categories",
+            new CategoryRequest("Pets")
+        );
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         var created = await create.Content.ReadFromJsonAsync<CategoryDto>();
         Assert.NotNull(created);
         Assert.Equal("Pets", created.Name);
 
-        var duplicate = await client.PostAsJsonAsync("/api/categories", new { name = "pets" });
+        HttpResponseMessage duplicate = await client.PostAsJsonAsync(
+            "/api/categories",
+            new CategoryRequest("pets")
+        );
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
 
-        var empty = await client.PostAsJsonAsync("/api/categories", new { name = "   " });
+        HttpResponseMessage empty = await client.PostAsJsonAsync(
+            "/api/categories",
+            new CategoryRequest("   ")
+        );
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
 
-        var conflictRename = await client.PutAsJsonAsync(
+        HttpResponseMessage conflictRename = await client.PutAsJsonAsync(
             $"/api/categories/{created.Id}",
-            new { name = "groceries" }
+            new CategoryRequest("groceries")
         );
         Assert.Equal(HttpStatusCode.Conflict, conflictRename.StatusCode);
 
-        var rename = await client.PutAsJsonAsync(
+        HttpResponseMessage rename = await client.PutAsJsonAsync(
             $"/api/categories/{created.Id}",
-            new { name = "Veterinary" }
+            new CategoryRequest("Veterinary")
         );
         Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
         var renamed = await rename.Content.ReadFromJsonAsync<CategoryDto>();
         Assert.Equal("Veterinary", renamed?.Name);
 
-        var delete = await client.DeleteAsync($"/api/categories/{created.Id}");
+        HttpResponseMessage delete = await client.DeleteAsync($"/api/categories/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
 
-        var deleteAgain = await client.DeleteAsync($"/api/categories/{created.Id}");
+        HttpResponseMessage deleteAgain = await client.DeleteAsync($"/api/categories/{created.Id}");
         Assert.Equal(HttpStatusCode.NotFound, deleteAgain.StatusCode);
     }
 
     [Fact]
     public async Task Categories_AreStrictlyIsolatedPerUser()
     {
-        using var userAClient = fixture.CreateCookieClient();
+        using HttpClient userAClient = fixture.CreateCookieClient();
         await RegisterAsync(userAClient, "Alice", "password123");
 
-        using var userBClient = fixture.CreateCookieClient();
+        using HttpClient userBClient = fixture.CreateCookieClient();
         await RegisterAsync(userBClient, "Bob", "password123");
 
-        var createA = await userAClient.PostAsJsonAsync(
+        HttpResponseMessage createA = await userAClient.PostAsJsonAsync(
             "/api/categories",
-            new { name = "Secret Fund" }
+            new CategoryRequest("Secret Fund")
         );
         Assert.Equal(HttpStatusCode.Created, createA.StatusCode);
         var categoryA = await createA.Content.ReadFromJsonAsync<CategoryDto>();
@@ -397,13 +391,15 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
         Assert.Equal(8, listB.Count);
         Assert.DoesNotContain(listB, c => c.Id == categoryA.Id || c.Name == "Secret Fund");
 
-        var editAttempt = await userBClient.PutAsJsonAsync(
+        HttpResponseMessage editAttempt = await userBClient.PutAsJsonAsync(
             $"/api/categories/{categoryA.Id}",
-            new { name = "Hijacked" }
+            new CategoryRequest("Hijacked")
         );
         Assert.Equal(HttpStatusCode.NotFound, editAttempt.StatusCode);
 
-        var deleteAttempt = await userBClient.DeleteAsync($"/api/categories/{categoryA.Id}");
+        HttpResponseMessage deleteAttempt = await userBClient.DeleteAsync(
+            $"/api/categories/{categoryA.Id}"
+        );
         Assert.Equal(HttpStatusCode.NotFound, deleteAttempt.StatusCode);
 
         var listA = await userAClient.GetFromJsonAsync<List<CategoryDto>>("/api/categories");
@@ -418,11 +414,6 @@ public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture)
     ) =>
         client.PostAsJsonAsync(
             "/api/auth/register",
-            new
-            {
-                username,
-                password,
-                inviteCode = PostgresTestFixture.TestInviteCode,
-            }
+            new RegisterRequest(username, password, PostgresTestFixture.TestInviteCode)
         );
 }

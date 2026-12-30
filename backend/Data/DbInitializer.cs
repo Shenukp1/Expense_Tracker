@@ -2,6 +2,7 @@
 
 using Dapper;
 using DbUp;
+using DbUp.Engine;
 using Npgsql;
 
 namespace backend.Data;
@@ -34,7 +35,7 @@ public static class DbInitializer
 
         if (!string.IsNullOrEmpty(uri.UserInfo))
         {
-            var parts = uri.UserInfo.Split(':', 2);
+            string[] parts = uri.UserInfo.Split(':', 2);
             builder.Username = Uri.UnescapeDataString(parts[0]);
             if (parts.Length > 1)
             {
@@ -44,14 +45,20 @@ public static class DbInitializer
 
         if (!string.IsNullOrEmpty(uri.Query))
         {
-            var query = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
-            foreach (var pair in query)
+            string[] query = uri
+                .Query.TrimStart('?')
+                .Split('&', StringSplitOptions.RemoveEmptyEntries);
+            foreach (string pair in query)
             {
-                var kv = pair.Split('=', 2);
+                string[] kv = pair.Split('=', 2);
                 if (
                     kv.Length == 2
                     && string.Equals(kv[0], "sslmode", StringComparison.OrdinalIgnoreCase)
-                    && Enum.TryParse<SslMode>(Uri.UnescapeDataString(kv[1]), true, out var sslMode)
+                    && Enum.TryParse<SslMode>(
+                        Uri.UnescapeDataString(kv[1]),
+                        true,
+                        out SslMode sslMode
+                    )
                 )
                 {
                     builder.SslMode = sslMode;
@@ -67,14 +74,14 @@ public static class DbInitializer
         // Map Postgres snake_case columns to C# PascalCase properties automatically.
         DefaultTypeMap.MatchNamesWithUnderscores = true;
 
-        var upgrader = DeployChanges
+        UpgradeEngine upgrader = DeployChanges
             .To.PostgresqlDatabase(connectionString)
             .WithScriptsEmbeddedInAssembly(typeof(DbInitializer).Assembly)
             .WithTransactionPerScript()
             .LogToConsole()
             .Build();
 
-        var result = upgrader.PerformUpgrade();
+        DatabaseUpgradeResult result = upgrader.PerformUpgrade();
         if (!result.Successful)
         {
             throw new InvalidOperationException(

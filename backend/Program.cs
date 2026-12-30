@@ -8,7 +8,7 @@ using backend.Repositories;
 using backend.Services;
 using Npgsql;
 
-var rawDatabaseUrl =
+string? rawDatabaseUrl =
     Environment.GetEnvironmentVariable("DATABASE_URL")
     ?? Environment.GetEnvironmentVariable("ConnectionStrings__Default");
 
@@ -19,23 +19,23 @@ if (args.Length > 0 && string.Equals(args[0], "reset-password", StringComparison
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 rawDatabaseUrl ??= builder.Configuration.GetConnectionString("Default");
-var connectionString = DbInitializer.NormalizeConnectionString(rawDatabaseUrl ?? string.Empty);
+string connectionString = DbInitializer.NormalizeConnectionString(rawDatabaseUrl ?? string.Empty);
 
 DbInitializer.Initialize(connectionString);
 
-var inviteCode = builder.Configuration["INVITE_CODE"] ?? string.Empty;
+string inviteCode = builder.Configuration["INVITE_CODE"] ?? string.Empty;
 
 // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
 // Default `COOKIE_SECURE` to true so session cookies require HTTPS over Tailscale;
 // only set `COOKIE_SECURE=false` for local HTTP development or tests.
-var cookieSecureValue = builder.Configuration["COOKIE_SECURE"];
-var cookieSecure = !string.Equals(cookieSecureValue, "false", StringComparison.OrdinalIgnoreCase);
+string? cookieSecureValue = builder.Configuration["COOKIE_SECURE"];
+bool cookieSecure = !string.Equals(cookieSecureValue, "false", StringComparison.OrdinalIgnoreCase);
 
-var allowedOriginsRaw = builder.Configuration["CORS_ALLOWED_ORIGINS"];
-var allowedOrigins = string.IsNullOrWhiteSpace(allowedOriginsRaw)
+string? allowedOriginsRaw = builder.Configuration["CORS_ALLOWED_ORIGINS"];
+string[] allowedOrigins = string.IsNullOrWhiteSpace(allowedOriginsRaw)
     ? ["http://localhost:5173", "http://127.0.0.1:5173"]
     : allowedOriginsRaw.Split(
         ',',
@@ -67,7 +67,7 @@ if (
     builder.WebHost.UseUrls("http://0.0.0.0:8080");
 }
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 app.UseCors("Frontend");
 app.UseMiddleware<SessionAuthMiddleware>();
@@ -85,9 +85,9 @@ static async Task<int> RunResetPasswordAsync(string[] args, string? rawDatabaseU
         return 1;
     }
 
-    var username = args[1].Trim();
-    var newPassword = args[2];
-    var passwordError = AuthService.ValidatePassword(newPassword);
+    string username = args[1].Trim();
+    string newPassword = args[2];
+    string? passwordError = AuthService.ValidatePassword(newPassword);
     if (passwordError is not null)
     {
         Console.Error.WriteLine(passwordError);
@@ -111,14 +111,14 @@ static async Task<int> RunResetPasswordAsync(string[] args, string? rawDatabaseU
     var userRepository = new UserRepository(dataSource);
     var authService = new AuthService();
 
-    var user = await userRepository.GetByUsernameAsync(username);
+    UserRecord? user = await userRepository.GetByUsernameAsync(username);
     if (user is null)
     {
         Console.Error.WriteLine($"User '{username}' not found.");
         return 1;
     }
 
-    var newHash = authService.HashPassword(user, newPassword);
+    string newHash = authService.HashPassword(user, newPassword);
     await userRepository.UpdatePasswordHashAsync(user.Id, newHash);
     await userRepository.DeleteAllSessionsForUserAsync(user.Id);
 

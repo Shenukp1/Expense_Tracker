@@ -14,7 +14,7 @@ public sealed class CategoryRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             SELECT id, name, created_at
             FROM categories
@@ -22,7 +22,7 @@ public sealed class CategoryRepository(NpgsqlDataSource dataSource)
             ORDER BY LOWER(name), name;
             """;
 
-        var rows = await conn.QueryAsync<CategoryDto>(
+        IEnumerable<CategoryDto> rows = await conn.QueryAsync<CategoryDto>(
             new CommandDefinition(sql, new { UserId = userId }, cancellationToken: ct)
         );
         return rows.ToList();
@@ -34,7 +34,7 @@ public sealed class CategoryRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             SELECT id, name, created_at
             FROM categories
@@ -56,7 +56,7 @@ public sealed class CategoryRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             INSERT INTO categories (user_id, name)
             VALUES (@UserId, @Name)
@@ -75,7 +75,7 @@ public sealed class CategoryRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = """
             UPDATE categories
             SET name = @Name
@@ -103,9 +103,9 @@ public sealed class CategoryRepository(NpgsqlDataSource dataSource)
         CancellationToken ct = default
     )
     {
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using NpgsqlConnection conn = await dataSource.OpenConnectionAsync(ct);
         const string sql = "DELETE FROM categories WHERE id = @CategoryId AND user_id = @UserId;";
-        var affected = await conn.ExecuteAsync(
+        int affected = await conn.ExecuteAsync(
             new CommandDefinition(
                 sql,
                 new { CategoryId = categoryId, UserId = userId },
