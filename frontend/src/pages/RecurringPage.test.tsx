@@ -1,3 +1,6 @@
+// The purpose of this file is to test RecurringPage month switching, income CRUD,
+// arrears settling, postToBudget 409 handling, archiving, and ?new=1 modal open.
+
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -302,6 +305,9 @@ describe("RecurringPage", () => {
         const body = JSON.parse(String(init?.body));
         patchCalls.push({ url, body });
         if (body.postToBudget) {
+          // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+          // Return 409 when postToBudget is checked without a budget tracker so we verify
+          // the page shows the error inline without changing the mocked occurrence status.
           return jsonResponse(
             {
               error:

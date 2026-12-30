@@ -1,3 +1,6 @@
+// The purpose of this file is to generate due dates, project monthly amounts,
+// and parse YYYY-MM keys for income streams and recurring commitments.
+
 using System.Globalization;
 
 namespace backend.Services;
@@ -54,6 +57,7 @@ public static class CadenceCalculator
 
         var (monthStart, monthEnd) = GetMonthBounds(year, month);
         var count = GetDueDates(cadence, startDate, endDate, monthStart, monthEnd).Count;
+        // Round away from zero to match standard currency cents.
         return Math.Round(amount * count, 2, MidpointRounding.AwayFromZero);
     }
 
@@ -109,6 +113,7 @@ public static class CadenceCalculator
     {
         var dates = new List<DateOnly>();
         var diff = rangeStart.DayNumber - anchor.DayNumber;
+        // Jump straight to the first due date >= rangeStart using ceiling division.
         var steps = diff <= 0 ? 0 : (diff + stepDays - 1) / stepDays;
         var current = anchor.AddDays(steps * stepDays);
 
@@ -181,6 +186,10 @@ public static class CadenceCalculator
         return dates;
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Always compute from the original anchor date and clamp to DaysInMonth
+    // (Jan 31 -> Feb 28/29 -> Mar 31, Feb 29 -> Feb 28 on non-leap years)
+    // so recurring due dates never skip a month or drift backward.
     private static DateOnly AddMonthsClamped(DateOnly anchor, int months)
     {
         var totalMonths = (anchor.Year * 12) + (anchor.Month - 1) + months;

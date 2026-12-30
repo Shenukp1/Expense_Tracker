@@ -1,3 +1,6 @@
+// The purpose of this file is to define TypeScript types for income streams,
+// recurring commitments, occurrences, and API payloads.
+
 export type IncomeCadence =
   | "weekly"
   | "biweekly"
@@ -41,6 +44,9 @@ export interface IncomeStreamPayload {
   notes: string | null;
 }
 
+// IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+// Occurrences keep their snapshotted amountDue from generation time, so the arrears
+// totals on RecurringCommitmentMonth are computed dynamically from those rows.
 export interface RecurringOccurrence {
   id: string;
   recurringCommitmentId: string;

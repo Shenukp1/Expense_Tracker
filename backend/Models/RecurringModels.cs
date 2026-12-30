@@ -1,3 +1,6 @@
+// The purpose of this file is to define allowed constants and API/DTO records
+// for income streams, recurring commitments, and occurrences.
+
 namespace backend.Models;
 
 public static class RecurringConstants
@@ -11,6 +14,7 @@ public static class RecurringConstants
         "one_time",
     };
 
+    // Recurring commitments omit "one_time"; one-off expenses belong on transactions.
     public static readonly HashSet<string> RecurringCadences = new(StringComparer.Ordinal)
     {
         "weekly",

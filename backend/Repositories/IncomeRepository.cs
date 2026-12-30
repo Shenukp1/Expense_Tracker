@@ -1,3 +1,5 @@
+// The purpose of this file is to handle Postgres CRUD queries for income streams.
+
 using System.Globalization;
 using backend.Models;
 using Dapper;
@@ -33,6 +35,7 @@ public sealed class IncomeRepository(NpgsqlDataSource dataSource)
         var rows = await conn.QueryAsync<IncomeStreamRow>(
             new CommandDefinition(sql, new { UserId = userId }, cancellationToken: ct)
         );
+        // Monthly projection is filled in by IncomeEndpoints when ?month= is provided.
         return rows.Select(r => r.ToDto(null)).ToList();
     }
 
@@ -147,6 +150,7 @@ public sealed class IncomeRepository(NpgsqlDataSource dataSource)
         return affected > 0;
     }
 
+    // Cast date columns as text in SQL so Dapper round-trips yyyy-MM-dd cleanly into DateOnly.
     private static string FormatDate(DateOnly date) =>
         date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

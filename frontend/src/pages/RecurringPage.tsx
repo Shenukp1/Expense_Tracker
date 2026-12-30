@@ -1,3 +1,6 @@
+// The purpose of this file is to display and manage income streams, recurring
+// commitments, carried arrears, and occurrence status updates by month.
+
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -124,6 +127,7 @@ export const RecurringPage = () => {
     Record<string, boolean>
   >({});
 
+  // Supports ?new=1 from the bottom dock "+" button without losing URL state.
   const wantsNewFromQuery = searchParams.get("new") === "1";
   const isRecurringModalOpen = isManualRecurringModalOpen || wantsNewFromQuery;
 
@@ -253,6 +257,9 @@ export const RecurringPage = () => {
     }
   };
 
+  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+  // Surface API errors (like 409 when postToBudget has no budget tracker for that month)
+  // on the specific commitment card, then reload the month view so arrears stay in sync.
   const handleOccurrenceStatusChange = async (
     commitmentId: string,
     occurrenceId: string,
@@ -789,6 +796,9 @@ export const RecurringPage = () => {
                         </ul>
                       )}
 
+                      {/* IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+                          Show prior unpaid occurrences so users can retroactively mark missed
+                          months paid or skipped and recalculate later arrears automatically. */}
                       {commitment.priorUnpaidOccurrences.length > 0 && (
                         <div className="flex flex-col gap-2 pt-1">
                           <button
@@ -872,6 +882,7 @@ export const RecurringPage = () => {
       )}
 
       {isIncomeModalOpen && (
+        // Key by record ID so modal form state resets cleanly between creates and edits.
         <IncomeStreamModal
           key={editingIncome?.id ?? "new-income"}
           initialStream={editingIncome}

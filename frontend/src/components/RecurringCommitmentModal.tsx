@@ -1,3 +1,6 @@
+// The purpose of this file is to render the modal form for creating and
+// editing recurring bill and savings commitments.
+
 import { FormEvent, useEffect, useState } from "react";
 import type {
   CategoryOption,
@@ -95,6 +98,9 @@ export const RecurringCommitmentModal = ({
         startDate,
         endDate: endDate || null,
         categoryId: categoryId || null,
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Keep any existing savingsGoalId when editing a savings commitment, and clear it
+        // when switched back to a bill so it matches the backend validation rule.
         savingsGoalId:
           commitmentType === "savings"
             ? (initialCommitment?.savingsGoalId ?? null)

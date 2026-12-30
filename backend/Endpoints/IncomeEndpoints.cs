@@ -1,3 +1,6 @@
+// The purpose of this file is to expose authenticated CRUD and monthly projection
+// endpoints for income streams.
+
 using backend.Middleware;
 using backend.Models;
 using backend.Repositories;
@@ -41,6 +44,7 @@ public static class IncomeEndpoints
                     var user = httpContext.GetAuthenticatedUser()!;
                     var streams = await incomeRepository.ListAsync(user.Id, ct);
 
+                    // Only compute projected monthly amounts when ?month= is supplied.
                     if (year.HasValue && monthNumber.HasValue)
                     {
                         var projected = streams
@@ -173,6 +177,7 @@ public static class IncomeEndpoints
         }
 
         var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        // Round away from zero to match standard currency cents stored in Postgres.
         var roundedAmount = Math.Round(request.Amount.Value, 2, MidpointRounding.AwayFromZero);
 
         return (
