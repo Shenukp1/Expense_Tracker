@@ -1,4 +1,8 @@
+// The purpose of this file is to render the modal for creating a new monthly
+// budget tracker and validating its date range and per-month budget amounts.
+
 import { useId, useState } from "react";
+import type { CurrencyCode } from "../api/auth";
 import {
   MONTH_NAMES,
   MonthAllocation,
@@ -7,37 +11,39 @@ import {
   formatMonthKey,
   toMonthKey,
 } from "../types/monthlyBudgets";
+import { formatCurrency } from "../utils/currency";
 
 interface MonthlyBudgetCreatorModalProps {
   isOpen: boolean;
+  currencyCode?: CurrencyCode;
   onClose: () => void;
-  onCreate: (tracker: MonthlyBudgetTracker) => void;
+  onCreate: (tracker: MonthlyBudgetTracker) => Promise<void> | void;
 }
 
 export const MonthlyBudgetCreatorModal = ({
   isOpen,
+  currencyCode = "USD",
   onClose,
   onCreate,
 }: MonthlyBudgetCreatorModalProps) => {
   const currentYear = new Date().getUTCFullYear();
   const years = Array.from({ length: 6 }, (_, i) => currentYear + i);
 
-  // "" means the user hasn't picked a month yet
   const [startMonth, setStartMonth] = useState<number | "">("");
   const [startYear, setStartYear] = useState<number>(currentYear);
   const [endMonth, setEndMonth] = useState<number | "">("");
   const [endYear, setEndYear] = useState<number>(currentYear);
 
-  // Stores typed input strings keyed by "YYYY-MM"
   const [budgetsByMonth, setBudgetsByMonth] = useState<Record<string, string>>(
     {},
   );
   const [copyFirstToAll, setCopyFirstToAll] = useState(false);
+  const [carryOverFromPrevious, setCarryOverFromPrevious] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  // Derived range values
   const startKey = startMonth !== "" ? toMonthKey(startYear, startMonth) : "";
   const endKey = endMonth !== "" ? toMonthKey(endYear, endMonth) : "";
   const bothChosen = startKey !== "" && endKey !== "";
@@ -54,12 +60,15 @@ export const MonthlyBudgetCreatorModal = ({
     setEndYear(currentYear);
     setBudgetsByMonth({});
     setCopyFirstToAll(false);
+    setCarryOverFromPrevious(true);
+    setIsSubmitting(false);
     setError(null);
     onClose();
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
     const populatedMonths: MonthAllocation[] = [];
@@ -73,7 +82,7 @@ export const MonthlyBudgetCreatorModal = ({
 
       if (!trimmed || !Number.isFinite(parsed) || parsed <= 0) {
         setError(
-          `Enter a valid budget greater than $0 for ${formatMonthKey(m.monthKey)}.`,
+          `Enter a valid budget greater than ${formatCurrency(0, currencyCode)} for ${formatMonthKey(m.monthKey)}.`,
         );
         return;
       }
@@ -81,15 +90,27 @@ export const MonthlyBudgetCreatorModal = ({
       populatedMonths.push({ ...m, budget: parsed });
     }
 
-    // TODO(security): Validate budget payloads server-side once persisted to backend API
-    onCreate({
-      id: crypto.randomUUID(),
-      startMonthKey: startKey,
-      endMonthKey: endKey,
-      months: populatedMonths,
-    });
-
-    resetAndClose();
+    setIsSubmitting(true);
+    try {
+      await onCreate({
+        id: crypto.randomUUID(),
+        startMonthKey: startKey,
+        endMonthKey: endKey,
+        carryOverFromPrevious,
+        months: populatedMonths,
+      });
+      resetAndClose();
+    } catch (err) {
+      // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+      // Keep the modal open on server errors (such as 409 month overlaps) so the
+      // user can adjust the range without losing the budgets they already typed.
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to create budget tracker.",
+      );
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -108,8 +129,9 @@ export const MonthlyBudgetCreatorModal = ({
           <button
             type="button"
             onClick={resetAndClose}
+            disabled={isSubmitting}
             aria-label="Close modal"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
           >
             <svg
               className="w-5 h-5"
@@ -152,16 +174,28 @@ export const MonthlyBudgetCreatorModal = ({
                 month={startMonth}
                 year={startYear}
                 years={years}
-                onMonthChange={setStartMonth}
-                onYearChange={setStartYear}
+                onMonthChange={(m) => {
+                  setStartMonth(m);
+                  setError(null);
+                }}
+                onYearChange={(y) => {
+                  setStartYear(y);
+                  setError(null);
+                }}
               />
               <MonthYearPicker
                 label="End Month"
                 month={endMonth}
                 year={endYear}
                 years={years}
-                onMonthChange={setEndMonth}
-                onYearChange={setEndYear}
+                onMonthChange={(m) => {
+                  setEndMonth(m);
+                  setError(null);
+                }}
+                onYearChange={(y) => {
+                  setEndYear(y);
+                  setError(null);
+                }}
               />
             </div>
 
@@ -178,17 +212,31 @@ export const MonthlyBudgetCreatorModal = ({
             {/* Only appears AFTER a valid range is chosen */}
             {isValidRange && (
               <>
-                {months.length > 1 && (
+                <div className="flex flex-col gap-2">
                   <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
                     <input
                       type="checkbox"
-                      checked={copyFirstToAll}
-                      onChange={(e) => setCopyFirstToAll(e.target.checked)}
+                      checked={carryOverFromPrevious}
+                      onChange={(e) =>
+                        setCarryOverFromPrevious(e.target.checked)
+                      }
                       className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
                     />
-                    Copy first month&apos;s budget to all months
+                    Carry over balance from previous budget
                   </label>
-                )}
+
+                  {months.length > 1 && (
+                    <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={copyFirstToAll}
+                        onChange={(e) => setCopyFirstToAll(e.target.checked)}
+                        className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
+                      />
+                      Copy first month&apos;s budget to all months
+                    </label>
+                  )}
+                </div>
 
                 {/* Generated Month Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -211,8 +259,8 @@ export const MonthlyBudgetCreatorModal = ({
                           inputMode="decimal"
                           min="0.01"
                           step="0.01"
-                          placeholder="Budget ($)"
-                          disabled={isLocked}
+                          placeholder={`Budget (${currencyCode})`}
+                          disabled={isLocked || isSubmitting}
                           value={value}
                           aria-label={`Budget for ${formatMonthKey(m.monthKey)}`}
                           onChange={(e) =>
@@ -237,15 +285,17 @@ export const MonthlyBudgetCreatorModal = ({
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
+                disabled={isSubmitting}
+                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
+                disabled={isSubmitting}
                 className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
-                Create
+                {isSubmitting ? "Creating…" : "Create"}
               </button>
             </div>
           )}

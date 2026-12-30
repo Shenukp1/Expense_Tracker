@@ -1,4 +1,4 @@
-// The purpose of this file is to wire up migrations, auth middleware, API routes, and the reset-password CLI command.
+// The purpose of this file is to configure DI, migrations, auth middleware, API routes, and the reset-password CLI command.
 
 using backend.Data;
 using backend.Endpoints;
@@ -12,7 +12,7 @@ var rawDatabaseUrl =
     Environment.GetEnvironmentVariable("DATABASE_URL")
     ?? Environment.GetEnvironmentVariable("ConnectionStrings__Default");
 
-// Short-circuit into the admin password-reset CLI before building the web host.
+// Short-circuit into the password-reset CLI (revoking active sessions) before building the web host.
 if (args.Length > 0 && string.Equals(args[0], "reset-password", StringComparison.OrdinalIgnoreCase))
 {
     Environment.ExitCode = await RunResetPasswordAsync(args, rawDatabaseUrl);
@@ -47,6 +47,8 @@ builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<CategoryRepository>();
+builder.Services.AddScoped<TrackerRepository>();
+builder.Services.AddScoped<TransactionRepository>();
 
 builder.Services.AddCors(options =>
 {
@@ -74,6 +76,8 @@ app.UseMiddleware<SessionAuthMiddleware>();
 
 app.MapAuthEndpoints();
 app.MapCategoryEndpoints();
+app.MapTrackerEndpoints();
+app.MapTransactionEndpoints();
 
 app.Run();
 
@@ -126,5 +130,5 @@ static async Task<int> RunResetPasswordAsync(string[] args, string? rawDatabaseU
     return 0;
 }
 
-// Exposed for WebApplicationFactory in backend.Tests.
+// Exposed for WebApplicationFactory<Program> in backend.Tests.
 public partial class Program { }

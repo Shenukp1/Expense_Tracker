@@ -1,4 +1,4 @@
-// The purpose of this file is to configure client-side routes, auth provider state, and the protected AppShell layout.
+// The purpose of this file is to configure client-side routes, auth provider state, and shared AppShell state for protected pages.
 
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell, useAppShell } from "./components/AppShell";
@@ -16,6 +16,10 @@ const BudgetsPage = () => {
   const {
     trackers,
     setTrackers,
+    categories,
+    isTrackersLoading,
+    trackersError,
+    refreshTrackers,
     isCreatorOpen,
     setIsCreatorOpen,
     isQuickTxOpen,
@@ -27,6 +31,10 @@ const BudgetsPage = () => {
       embedded
       trackers={trackers}
       onTrackersChange={setTrackers}
+      categories={categories}
+      isLoading={isTrackersLoading}
+      loadError={trackersError}
+      onRefreshTrackers={refreshTrackers}
       isCreatorOpen={isCreatorOpen}
       onCreatorOpenChange={setIsCreatorOpen}
       isQuickTxOpen={isQuickTxOpen}

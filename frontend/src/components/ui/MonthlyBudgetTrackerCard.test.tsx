@@ -1,3 +1,6 @@
+// The purpose of this file is to test MonthlyBudgetTrackerCard budget math,
+// rollover badges, currency formatting, over-budget states, and click/keyboard actions.
+
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -215,5 +218,78 @@ describe("MonthlyBudgetTrackerCard", () => {
 
     await user.keyboard(" ");
     expect(onAddTransactions).toHaveBeenCalledTimes(3);
+  });
+
+  it("displays positive and negative rollover badges, effective budget, and CAD currency", () => {
+    const surplusTracker: MonthlyBudgetTracker = {
+      id: "tracker-surplus",
+      startMonthKey: "2026-08",
+      endMonthKey: "2026-08",
+      carryOverFromPrevious: true,
+      months: [
+        {
+          monthKey: "2026-08",
+          year: 2026,
+          month: 7,
+          budget: 1000,
+          rolloverIn: 250,
+          effectiveBudget: 1250,
+          totalExpenses: 200,
+          totalDeposits: 0,
+          endingBalance: 1050,
+          transactions: [],
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <MonthlyBudgetTrackerCard
+        tracker={surplusTracker}
+        currencyCode="CAD"
+        onEdit={vi.fn()}
+        onAddTransactions={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("CA$1,250")).toBeInTheDocument();
+    expect(screen.getByText("effective budget")).toBeInTheDocument();
+    expect(screen.getByText("+CA$250 rollover")).toHaveClass("text-olive");
+    expect(screen.getByText("CA$1,000 base")).toBeInTheDocument();
+    expect(screen.getByText("CA$1,050 left")).toBeInTheDocument();
+
+    const deficitTracker: MonthlyBudgetTracker = {
+      id: "tracker-deficit",
+      startMonthKey: "2026-09",
+      endMonthKey: "2026-09",
+      carryOverFromPrevious: true,
+      months: [
+        {
+          monthKey: "2026-09",
+          year: 2026,
+          month: 8,
+          budget: 800,
+          rolloverIn: -300,
+          effectiveBudget: 500,
+          totalExpenses: 600,
+          totalDeposits: 0,
+          endingBalance: -100,
+          transactions: [],
+        },
+      ],
+    };
+
+    rerender(
+      <MonthlyBudgetTrackerCard
+        tracker={deficitTracker}
+        currencyCode="USD"
+        onEdit={vi.fn()}
+        onAddTransactions={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("$500")).toBeInTheDocument();
+    expect(screen.getByText("-$300 rollover")).toHaveClass("text-terracotta");
+    expect(screen.getByText("$800 base")).toBeInTheDocument();
+    expect(screen.getByText("-$100 left")).toHaveClass("text-terracotta");
   });
 });

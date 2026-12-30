@@ -2,6 +2,8 @@
 set -e
 
 # The purpose of this script is to run (or shut down) the app in Docker over Tailscale
+# TODO(shenukp1) Dec 30, 2026: Eventually, I could make a script that simply downloads everything that is needed. I am thinking docker
+# but I need to look into this
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

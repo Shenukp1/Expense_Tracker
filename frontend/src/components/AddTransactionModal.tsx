@@ -1,18 +1,29 @@
+// The purpose of this file is to render the modal form for creating, editing,
+// moving across months/trackers, or deleting a transaction.
+
 import { useId, useState } from "react";
+import type { CurrencyCode } from "../api/auth";
+import type { CategoryDto } from "../api/categories";
 import {
   BudgetTransaction,
   MonthAllocation,
   MonthlyBudgetTracker,
   TransactionType,
   formatMonthKey,
+  getDefaultDateForMonth,
 } from "../types/monthlyBudgets";
+import { formatCurrency } from "../utils/currency";
 
 export interface TransactionFormPayload {
   name: string;
   amount: number;
   type: TransactionType;
   targetMonthKey: string;
+  targetMonthAllocationId?: string;
   targetTrackerId?: string;
+  occurredOn: string;
+  categoryId: string | null;
+  notes: string | null;
 }
 
 export interface AddTransactionModalProps {
@@ -22,9 +33,17 @@ export interface AddTransactionModalProps {
   initialTransaction?: BudgetTransaction | null;
   trackers?: MonthlyBudgetTracker[];
   selectedTrackerId?: string;
+  categories?: CategoryDto[];
+  currencyCode?: CurrencyCode;
   onClose: () => void;
-  onSubmit: (payload: TransactionFormPayload, existingId?: string) => void;
-  onDelete?: (existingId: string, sourceMonthKey: string) => void;
+  onSubmit: (
+    payload: TransactionFormPayload,
+    existingId?: string,
+  ) => Promise<void> | void;
+  onDelete?: (
+    existingId: string,
+    sourceMonthKey: string,
+  ) => Promise<void> | void;
 }
 
 const formatTrackerRange = (tracker: MonthlyBudgetTracker): string =>
@@ -39,12 +58,15 @@ export const AddTransactionModal = ({
   initialTransaction = null,
   trackers,
   selectedTrackerId,
+  categories = [],
+  currencyCode = "USD",
   onClose,
   onSubmit,
   onDelete,
 }: AddTransactionModalProps) => {
   if (!isOpen) return null;
 
+  // Key by transaction/month/tracker so switching contexts cleanly resets local form state.
   return (
     <AddTransactionForm
       key={`${initialTransaction?.id ?? "new"}-${defaultMonthKey}-${selectedTrackerId ?? ""}`}
@@ -53,6 +75,8 @@ export const AddTransactionModal = ({
       initialTransaction={initialTransaction}
       trackers={trackers}
       selectedTrackerId={selectedTrackerId}
+      categories={categories}
+      currencyCode={currencyCode}
       onClose={onClose}
       onSubmit={onSubmit}
       onDelete={onDelete}
@@ -66,6 +90,8 @@ const AddTransactionForm = ({
   initialTransaction = null,
   trackers,
   selectedTrackerId,
+  categories = [],
+  currencyCode = "USD",
   onClose,
   onSubmit,
   onDelete,
@@ -73,7 +99,10 @@ const AddTransactionForm = ({
   const trackerId = useId();
   const nameId = useId();
   const amountId = useId();
+  const dateId = useId();
+  const categorySelectId = useId();
   const monthId = useId();
+  const notesId = useId();
 
   const hasTrackers = Boolean(trackers && trackers.length > 0);
   const initialTrackerId = hasTrackers
@@ -88,6 +117,14 @@ const AddTransactionForm = ({
     : undefined;
   const activeMonths = activeTracker ? activeTracker.months : months;
 
+  const initialMonthKey = activeMonths.some(
+    (m) => m.monthKey === defaultMonthKey,
+  )
+    ? defaultMonthKey
+    : (activeTracker?.startMonthKey ??
+      activeMonths[0]?.monthKey ??
+      defaultMonthKey);
+
   const [name, setName] = useState(initialTransaction?.name ?? "");
   const [amount, setAmount] = useState(
     initialTransaction ? String(initialTransaction.amount) : "",
@@ -95,31 +132,50 @@ const AddTransactionForm = ({
   const [type, setType] = useState<TransactionType>(
     initialTransaction?.type ?? "expense",
   );
-  const [targetMonthKey, setTargetMonthKey] = useState(() =>
-    activeMonths.some((m) => m.monthKey === defaultMonthKey)
-      ? defaultMonthKey
-      : (activeTracker?.startMonthKey ??
-        activeMonths[0]?.monthKey ??
-        defaultMonthKey),
+  const [targetMonthKey, setTargetMonthKey] = useState(initialMonthKey);
+  const [occurredOn, setOccurredOn] = useState(
+    () =>
+      initialTransaction?.occurredOn ?? getDefaultDateForMonth(initialMonthKey),
   );
+  const [hasEditedDate, setHasEditedDate] = useState(
+    Boolean(initialTransaction?.occurredOn),
+  );
+  const [categoryId, setCategoryId] = useState(
+    initialTransaction?.categoryId ?? "",
+  );
+  const [notes, setNotes] = useState(initialTransaction?.notes ?? "");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isEditing = Boolean(initialTransaction);
 
+  // Auto-update the date when changing month/tracker only until the user edits it manually.
   const handleTrackerChange = (nextTrackerId: string) => {
     setActiveTrackerId(nextTrackerId);
     const nextTracker = trackers?.find((t) => t.id === nextTrackerId);
     if (nextTracker) {
-      setTargetMonthKey(
-        nextTracker.months.some((m) => m.monthKey === nextTracker.startMonthKey)
-          ? nextTracker.startMonthKey
-          : (nextTracker.months[0]?.monthKey ?? nextTracker.startMonthKey),
-      );
+      const nextMonthKey = nextTracker.months.some(
+        (m) => m.monthKey === nextTracker.startMonthKey,
+      )
+        ? nextTracker.startMonthKey
+        : (nextTracker.months[0]?.monthKey ?? nextTracker.startMonthKey);
+      setTargetMonthKey(nextMonthKey);
+      if (!hasEditedDate) {
+        setOccurredOn(getDefaultDateForMonth(nextMonthKey));
+      }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleMonthChange = (nextMonthKey: string) => {
+    setTargetMonthKey(nextMonthKey);
+    if (!hasEditedDate) {
+      setOccurredOn(getDefaultDateForMonth(nextMonthKey));
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
     const trimmedName = name.trim();
@@ -131,32 +187,63 @@ const AddTransactionForm = ({
     const trimmedAmount = amount.trim();
     const parsedAmount = Number(trimmedAmount);
     if (!trimmedAmount || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setError("Enter a valid amount greater than $0.");
+      setError(
+        `Enter a valid amount greater than ${formatCurrency(0, currencyCode)}.`,
+      );
       return;
     }
 
-    if (!activeMonths.some((m) => m.monthKey === targetMonthKey)) {
+    const selectedMonth = activeMonths.find(
+      (m) => m.monthKey === targetMonthKey,
+    );
+    if (!selectedMonth) {
       setError("Select a valid month.");
       return;
     }
 
-    onSubmit(
-      {
-        name: trimmedName,
-        amount: parsedAmount,
-        type,
-        targetMonthKey,
-        targetTrackerId: hasTrackers
-          ? (activeTracker?.id ?? activeTrackerId)
-          : undefined,
-      },
-      initialTransaction?.id,
-    );
+    const finalDate = occurredOn.trim() || getDefaultDateForMonth(targetMonthKey);
+    const trimmedNotes = notes.trim();
+
+    setIsSubmitting(true);
+    try {
+      await onSubmit(
+        {
+          name: trimmedName,
+          amount: parsedAmount,
+          type,
+          targetMonthKey,
+          targetMonthAllocationId: selectedMonth.id,
+          targetTrackerId: hasTrackers
+            ? (activeTracker?.id ?? activeTrackerId)
+            : undefined,
+          occurredOn: finalDate,
+          categoryId: categoryId || null,
+          notes: trimmedNotes || null,
+        },
+        initialTransaction?.id,
+      );
+    } catch (err) {
+      // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+      // Keep the modal open on API failures so the user sees the error message and
+      // can retry without re-entering the transaction details.
+      setError(
+        err instanceof Error ? err.message : "Failed to save transaction.",
+      );
+      setIsSubmitting(false);
+    }
   };
 
-  const handleDelete = () => {
-    if (initialTransaction && onDelete) {
-      onDelete(initialTransaction.id, defaultMonthKey);
+  const handleDelete = async () => {
+    if (!initialTransaction || !onDelete || isSubmitting) return;
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await onDelete(initialTransaction.id, defaultMonthKey);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete transaction.",
+      );
+      setIsSubmitting(false);
     }
   };
 
@@ -182,8 +269,9 @@ const AddTransactionForm = ({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             aria-label="Close transaction modal"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer shrink-0"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer shrink-0 disabled:opacity-50"
           >
             <svg
               aria-hidden="true"
@@ -313,25 +401,86 @@ const AddTransactionForm = ({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={monthId}
+                  className="block text-xs font-medium text-stone-muted"
+                >
+                  Month
+                </label>
+                <select
+                  id={monthId}
+                  value={targetMonthKey}
+                  onChange={(e) => handleMonthChange(e.target.value)}
+                  className={fieldClasses}
+                >
+                  {activeMonths.map((m) => (
+                    <option key={m.monthKey} value={m.monthKey}>
+                      {formatMonthKey(m.monthKey)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={dateId}
+                  className="block text-xs font-medium text-stone-muted"
+                >
+                  Date
+                </label>
+                <input
+                  id={dateId}
+                  type="date"
+                  value={occurredOn}
+                  onChange={(e) => {
+                    setHasEditedDate(true);
+                    setOccurredOn(e.target.value);
+                  }}
+                  className={fieldClasses}
+                />
+              </div>
+            </div>
+
             <div className="flex flex-col gap-1.5">
               <label
-                htmlFor={monthId}
+                htmlFor={categorySelectId}
                 className="block text-xs font-medium text-stone-muted"
               >
-                Month
+                Category
               </label>
               <select
-                id={monthId}
-                value={targetMonthKey}
-                onChange={(e) => setTargetMonthKey(e.target.value)}
+                id={categorySelectId}
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
                 className={fieldClasses}
               >
-                {activeMonths.map((m) => (
-                  <option key={m.monthKey} value={m.monthKey}>
-                    {formatMonthKey(m.monthKey)}
+                <option value="">No category</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor={notesId}
+                className="block text-xs font-medium text-stone-muted"
+              >
+                Notes
+              </label>
+              <textarea
+                id={notesId}
+                rows={2}
+                maxLength={2000}
+                placeholder="Optional note…"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className={`${fieldClasses} resize-none`}
+              />
             </div>
           </div>
 
@@ -341,8 +490,9 @@ const AddTransactionForm = ({
               {isEditing && onDelete && (
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={handleDelete}
-                  className="min-h-11 px-4 py-2.5 text-sm font-medium text-terracotta hover:bg-terracotta-soft rounded-full transition-colors cursor-pointer"
+                  className="min-h-11 px-4 py-2.5 text-sm font-medium text-terracotta hover:bg-terracotta-soft rounded-full transition-colors cursor-pointer disabled:opacity-50"
                 >
                   Delete
                 </button>
@@ -351,16 +501,18 @@ const AddTransactionForm = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={onClose}
-                className="min-h-11 px-5 py-2.5 text-sm font-medium text-ink-soft hover:bg-cream-subtle rounded-full transition-colors cursor-pointer"
+                className="min-h-11 px-5 py-2.5 text-sm font-medium text-ink-soft hover:bg-cream-subtle rounded-full transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-11 px-5 py-2.5 text-sm font-medium text-ivory bg-ink hover:bg-ink-soft rounded-full transition-colors cursor-pointer"
+                disabled={isSubmitting}
+                className="min-h-11 px-5 py-2.5 text-sm font-medium text-ivory bg-ink hover:bg-ink-soft rounded-full transition-colors cursor-pointer disabled:opacity-50"
               >
-                {isEditing ? "Save" : "Create"}
+                {isSubmitting ? "Saving…" : isEditing ? "Save" : "Create"}
               </button>
             </div>
           </div>

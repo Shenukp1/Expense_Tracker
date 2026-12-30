@@ -98,10 +98,52 @@ describe("MonthlyBudgetCreatorModal", () => {
     const createdTracker = onCreate.mock.calls[0][0];
     expect(createdTracker.startMonthKey).toBe(`${currentYear}-12`);
     expect(createdTracker.endMonthKey).toBe(`${nextYear}-02`);
+    expect(createdTracker.carryOverFromPrevious).toBe(true);
     expect(
       createdTracker.months.map((m: { budget: number }) => m.budget),
     ).toEqual([1200, 1200, 1200]);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows unchecking carry over and keeps modal open on server overlap error", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onCreate = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("August 2026 already exists in another budget tracker."),
+      );
+
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        onClose={onClose}
+        onCreate={onCreate}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText("Start Month"), "7");
+    await user.selectOptions(screen.getByLabelText("End Month"), "7");
+    const carryCheckbox = screen.getByLabelText(
+      "Carry over balance from previous budget",
+    );
+    expect(carryCheckbox).toBeChecked();
+    await user.click(carryCheckbox);
+    expect(carryCheckbox).not.toBeChecked();
+
+    await user.type(
+      screen.getByLabelText(`Budget for Aug ${currentYear}`),
+      "900",
+    );
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(
+      await screen.findByText(
+        "August 2026 already exists in another budget tracker.",
+      ),
+    ).toBeInTheDocument();
+    expect(onCreate.mock.calls[0][0].carryOverFromPrevious).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("blocks submit and shows an error when a month budget is left blank", async () => {

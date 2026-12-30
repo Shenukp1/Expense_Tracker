@@ -1,4 +1,4 @@
-// The purpose of this file is to test AppShell auth redirects, offline banner updates, route navigation, and logout actions.
+// The purpose of this file is to test AppShell auth redirects, offline banner updates, dock navigation, and Settings logout actions.
 
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -35,6 +35,21 @@ const renderShell = (initialPath = "/") =>
     </MemoryRouter>,
   );
 
+const mockFetchByUrl = (
+  handlers: Record<string, () => Response | Promise<Response>>,
+) =>
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const url = typeof input === "string" ? input : input.toString();
+    const handler = handlers[url];
+    if (handler) {
+      return Promise.resolve(handler());
+    }
+    if (url === "/api/trackers" || url === "/api/categories") {
+      return Promise.resolve(mockJsonResponse([]));
+    }
+    throw new Error(`Unexpected fetch URL: ${url}`);
+  });
+
 describe("AppShell", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -64,9 +79,10 @@ describe("AppShell", () => {
       value: true,
       configurable: true,
     });
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      mockJsonResponse({ id: "u1", username: "alex", currencyCode: "CAD" }),
-    );
+    mockFetchByUrl({
+      "/api/auth/me": () =>
+        mockJsonResponse({ id: "u1", username: "alex", currencyCode: "CAD" }),
+    });
 
     renderShell("/");
 
@@ -96,12 +112,11 @@ describe("AppShell", () => {
 
   it("navigates across routes, highlights active dock tab, and logs out from Settings", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
+    const fetchMock = mockFetchByUrl({
+      "/api/auth/me": () =>
         mockJsonResponse({ id: "u1", username: "alex", currencyCode: "CAD" }),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      "/api/auth/logout": () => new Response(null, { status: 204 }),
+    });
 
     renderShell("/");
 
@@ -153,12 +168,11 @@ describe("AppShell", () => {
 
   it("supports Log Out All Devices from Settings", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
+    const fetchMock = mockFetchByUrl({
+      "/api/auth/me": () =>
         mockJsonResponse({ id: "u1", username: "alex", currencyCode: "USD" }),
-      )
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      "/api/auth/logout-all": () => new Response(null, { status: 204 }),
+    });
 
     renderShell("/settings");
 

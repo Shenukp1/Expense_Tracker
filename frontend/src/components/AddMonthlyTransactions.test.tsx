@@ -1,3 +1,6 @@
+// The purpose of this file is to test AddMonthlyTransactions and AddTransactionModal
+// flows, including CRUD, month moves, validation, rollover display, and multi-tracker switching.
+
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -415,10 +418,74 @@ describe("AddTransactionModal multi-tracker support", () => {
         amount: 120,
         type: "deposit",
         targetMonthKey: "2027-03",
+        targetMonthAllocationId: undefined,
         targetTrackerId: "tracker-2",
+        occurredOn: "2027-03-01",
+        categoryId: null,
+        notes: null,
       },
       undefined,
     );
+  });
+
+  it("displays rollover details and transaction date, category, and notes", async () => {
+    const user = userEvent.setup();
+    const tracker: MonthlyBudgetTracker = {
+      id: "tracker-roll",
+      startMonthKey: "2026-08",
+      endMonthKey: "2026-08",
+      carryOverFromPrevious: true,
+      months: [
+        {
+          id: "m-aug",
+          monthKey: "2026-08",
+          year: 2026,
+          month: 7,
+          budget: 1000,
+          rolloverIn: 200,
+          effectiveBudget: 1200,
+          totalExpenses: 150,
+          totalDeposits: 0,
+          endingBalance: 1050,
+          transactions: [
+            {
+              id: "tx-aug-1",
+              monthAllocationId: "m-aug",
+              monthKey: "2026-08",
+              categoryId: "cat-1",
+              categoryName: "Groceries",
+              name: "Market Run",
+              amount: 150,
+              type: "expense",
+              occurredOn: "2026-08-04",
+              notes: "Weekly produce",
+            },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <AddMonthlyTransactions
+        isOpen={true}
+        tracker={tracker}
+        categories={[{ id: "cat-1", name: "Groceries", createdAt: "" }]}
+        currencyCode="CAD"
+        onClose={vi.fn()}
+        onUpdateTracker={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("+CA$200 rollover")).toBeInTheDocument();
+    expect(screen.getByText("CA$1,200")).toBeInTheDocument();
+    expect(screen.getByText("CA$1,050 remaining")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Show transactions (1)" }),
+    );
+    expect(screen.getByText("2026-08-04")).toBeInTheDocument();
+    expect(screen.getByText("Groceries")).toBeInTheDocument();
+    expect(screen.getByText("Weekly produce")).toBeInTheDocument();
   });
 
   it("hides the Budget Tracker selector when only one tracker is provided", () => {
