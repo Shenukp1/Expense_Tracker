@@ -7,7 +7,11 @@ import {
   AddTransactionModal,
   TransactionFormPayload,
 } from "./AddTransactionModal";
-import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
+import {
+  MonthlyBudgetTracker,
+  getOverlappingMonthKeys,
+  sortTrackersChronologically,
+} from "../types/monthlyBudgets";
 
 export interface MonthlyBudgetsSectionProps {
   trackers?: MonthlyBudgetTracker[];
@@ -39,6 +43,7 @@ export const MonthlyBudgetsSection = ({
   >(null);
 
   const trackers = controlledTrackers ?? internalTrackers;
+  const sortedTrackers = sortTrackersChronologically(trackers);
   const updateTrackers = onTrackersChange ?? setInternalTrackers;
 
   const isCreatorOpen = controlledCreatorOpen ?? internalCreatorOpen;
@@ -61,13 +66,36 @@ export const MonthlyBudgetsSection = ({
 
   // TODO(security): Validate and persist tracker mutations via backend API
   const handleCreateTracker = (tracker: MonthlyBudgetTracker) => {
-    updateTrackers((prev) => [...prev, tracker]);
+    updateTrackers((prev) => {
+      if (
+        getOverlappingMonthKeys(
+          tracker.startMonthKey,
+          tracker.endMonthKey,
+          prev,
+        ).length > 0
+      ) {
+        return prev;
+      }
+      return sortTrackersChronologically([...prev, tracker]);
+    });
   };
 
   const handleReplaceTracker = (updatedTracker: MonthlyBudgetTracker) => {
-    updateTrackers((prev) =>
-      prev.map((t) => (t.id === updatedTracker.id ? updatedTracker : t)),
-    );
+    updateTrackers((prev) => {
+      if (
+        getOverlappingMonthKeys(
+          updatedTracker.startMonthKey,
+          updatedTracker.endMonthKey,
+          prev,
+          updatedTracker.id,
+        ).length > 0
+      ) {
+        return prev;
+      }
+      return sortTrackersChronologically(
+        prev.map((t) => (t.id === updatedTracker.id ? updatedTracker : t)),
+      );
+    });
   };
 
   const handleQuickAddTransaction = (payload: TransactionFormPayload) => {
@@ -101,11 +129,11 @@ export const MonthlyBudgetsSection = ({
     setQuickAddTransactionOpen(false);
   };
 
-  const defaultQuickTracker = trackers[0] ?? null;
+  const defaultQuickTracker = sortedTrackers[0] ?? null;
 
   return (
     <section aria-label="Monthly budgets" className="flex flex-col gap-4">
-      {trackers.length === 0 ? (
+      {sortedTrackers.length === 0 ? (
         <div className="bg-ivory border border-sand rounded-2xl p-8 text-center flex flex-col items-center gap-4">
           <p className="text-sm text-stone-muted max-w-sm">
             No monthly budget trackers yet. Create one to plan your spending
@@ -134,7 +162,7 @@ export const MonthlyBudgetsSection = ({
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {trackers.map((tracker) => (
+            {sortedTrackers.map((tracker) => (
               <MonthlyBudgetTrackerCard
                 key={tracker.id}
                 tracker={tracker}
@@ -148,6 +176,7 @@ export const MonthlyBudgetsSection = ({
 
       <MonthlyBudgetCreatorModal
         isOpen={isCreatorOpen}
+        existingTrackers={trackers}
         onClose={() => setCreatorOpen(false)}
         onCreate={handleCreateTracker}
       />
@@ -155,6 +184,7 @@ export const MonthlyBudgetsSection = ({
       <MonthlyBudgetEditorModal
         isOpen={editingTracker !== null}
         tracker={editingTracker}
+        existingTrackers={trackers}
         onClose={() => setEditingTrackerId(null)}
         onSave={handleReplaceTracker}
       />
@@ -169,7 +199,7 @@ export const MonthlyBudgetsSection = ({
       {isQuickAddTransactionOpen && defaultQuickTracker && (
         <AddTransactionModal
           isOpen
-          trackers={trackers}
+          trackers={sortedTrackers}
           selectedTrackerId={defaultQuickTracker.id}
           months={defaultQuickTracker.months}
           defaultMonthKey={defaultQuickTracker.startMonthKey}

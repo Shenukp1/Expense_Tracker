@@ -218,9 +218,12 @@ export const AddMonthlyTransactions = ({
 
             const netUsed = Math.max(0, expenses - deposits);
             const remaining = m.budget - expenses + deposits;
-            const percentUsed =
+            const percentRemaining =
               m.budget > 0
-                ? Math.min(100, Math.round((netUsed / m.budget) * 100))
+                ? Math.max(
+                    0,
+                    Math.min(100, Math.round((remaining / m.budget) * 100)),
+                  )
                 : 0;
             const isOverBudget = expenses - deposits > m.budget;
             const isExpanded = Boolean(expandedMonths[m.monthKey]);
@@ -262,14 +265,18 @@ export const AddMonthlyTransactions = ({
                 <div className="flex flex-col gap-1.5">
                   <div
                     role="progressbar"
-                    aria-label={`${monthLabel} budget usage`}
-                    aria-valuenow={percentUsed}
+                    aria-label={`${monthLabel} budget remaining`}
+                    aria-valuenow={percentRemaining}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    className="w-full h-2 bg-sand rounded-full overflow-hidden"
+                    className={`w-full h-2 rounded-full overflow-hidden ${
+                      isOverBudget
+                        ? "bg-terracotta-soft ring-1 ring-inset ring-terracotta-border"
+                        : "bg-sand"
+                    }`}
                   >
                     <div
-                      style={{ width: `${percentUsed}%` }}
+                      style={{ width: `${percentRemaining}%` }}
                       className={`h-full rounded-full transition-all ${
                         isOverBudget ? "bg-terracotta" : "bg-olive"
                       }`}

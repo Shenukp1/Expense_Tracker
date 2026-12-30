@@ -38,23 +38,29 @@ cd bugdet_tracker
    ```bash
    ./runLocalDevelopment.sh
    ```
-   - Backend API: `http://localhost:8080/api/budget`
+   - Backend API health: `http://localhost:8080/api/health`
    - Frontend: `http://localhost:5173`
 
 #### Option 2: Production Deployment with Docker Compose
 
-1. Build and run both backend and frontend containers:
+1. Create `.env` from the template and set strong values for `POSTGRES_PASSWORD` and `INVITE_CODE`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Build and run PostgreSQL, backend, and frontend containers:
 
    ```bash
    docker compose up --build -d
    ```
 
-2. Access the applications:
+3. Access the applications:
 
    - Frontend (Nginx PWA): `http://localhost` (port 80)
-   - Backend API: `http://localhost/api/budget` (proxied through Nginx)
+   - Backend API health: `http://localhost/api/health` (proxied through Nginx)
 
-3. Stop the services:
+4. Stop the services:
 
    ```bash
    docker compose down
@@ -76,13 +82,39 @@ cd bugdet_tracker
    ./runTailscale.sh --shutdown
    ```
 
+### Testing
+
+Run both the frontend and backend test suites in reproducible Docker containers (no host bind mounts):
+
+```bash
+./runTest.sh
+```
+
 ## Help
 
 - **Nix Flake untracked files**: Nix flakes ignore files not tracked by Git. If you create new files or modify configurations, ensure they are tracked:
 
-```bash
-git add <file>
-```
+   ```bash
+   $ git add <file>
+   ```
+
+- **Local dev URL**: When using `./runLocalDevelopment.sh`, PostgreSQL runs in `.pgdata/`, `INVITE_CODE` defaults to `dev-invite`, and the backend health check is at `http://localhost:8080/api/health`.
+
+- **Changing Postgres credentials later**: `POSTGRES_DB` and `POSTGRES_USER` are optional to change (defaults work fine), and Postgres only reads `.env` on the first run when `pgdata` is empty. Editing `POSTGRES_PASSWORD` in `.env` later will not delete your data, but the backend will fail to connect until Postgres matches:
+  - **Keep your data**: update the password inside Postgres, update `.env`, then restart `backend`:
+
+    ```bash
+    $ docker compose exec postgres psql -U budget -d budget_tracker -c "ALTER USER budget WITH PASSWORD '<new-password>';"
+    $ docker compose up -d backend
+    ```
+
+  - **Wipe & start fresh**: run `docker compose down -v` (deletes all saved DB data), update `.env`, then run `docker compose up -d`.
+
+- **Reset a user password**: Run the admin command against the backend container (revokes all active sessions for that user):
+
+   ```bash
+   $ docker compose exec backend dotnet backend.dll reset-password <username> <new-password>
+   ```
 
 - **Port conflicts**: Ensure ports `80` (HTTP) and `8080` are not in use by other services before running `docker-compose up`.
 

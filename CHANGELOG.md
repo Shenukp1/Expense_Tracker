@@ -16,6 +16,33 @@ Rules for entries:
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+### Added
+- PostgreSQL 16 schema baseline (`001_init.sql`) with all 11 tables and embedded DbUp startup migrations.
+- Invite-gated auth and account API (`/api/health`, `/api/auth/*`, `/api/account/password`, `/api/account/currency`) with SHA-256 hashed session cookies and user isolation.
+- User-scoped categories CRUD API (`/api/categories`) seeded with 8 starter categories on registration.
+- Admin CLI command (`reset-password <username> <new-password>`) that updates the password hash and revokes all user sessions.
+- Pure-Nix local PostgreSQL lifecycle in `runLocalDevelopment.sh`, `postgresql` in `nix/cs-ts-env.nix`, `postgres:16-alpine` in `docker-compose.yml`, and `.env.example`.
+- Backend xUnit + PostgreSQL integration tests (`backend.Tests`), `docker-compose.test.yml`, and frontend Vitest suites.
+- Frontend auth flow (`LoginPage`, `RegisterPage`, `AuthContext`), `AppShell` with auth guard and offline banner, 4-tab + quick-add `BottomDock`, placeholder routes, and `react-router-dom` routing.
+- Code comment conventions in AGENTS.md (file-purpose headers and IMPORTANT_NOTE callouts).
+
+### Changed
+- Updated `runTest.sh` with `--frontend`/`--backend` flags (running all suites by default) and split `.github/workflows/test.yml` into parallel Frontend and Backend test jobs.
+- Updated `.gitignore` to ignore `.pgdata/` and per-project build/dependency folders.
+- Updated `README.md` with `.env` / `INVITE_CODE` setup and password reset instructions.
+- Updated backend C# code and tests to follow Google C# Style Guide typing and naming rules, and documented them in AGENTS.md.
+- Moved the Month selector directly below the Budget Tracker selector at the top of AddTransactionModal.
+- Sorted monthly budget tracker cards and the quick-add tracker selector chronologically by month.
+
+### Fixed
+- Blocked overlapping budget months with inline errors when creating or editing trackers in the frontend.
+- Changed budget progress bars to decrease as money is spent, showing remaining budget percentage and over-budget warning state.
+
+### Removed
+- Removed hardcoded `/api/budget` stub endpoint.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added

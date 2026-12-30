@@ -5,17 +5,21 @@ import {
   MonthlyBudgetTracker,
   buildMonthRange,
   formatMonthKey,
+  formatOverlapError,
+  getOverlappingMonthKeys,
   toMonthKey,
 } from "../types/monthlyBudgets";
 
 interface MonthlyBudgetCreatorModalProps {
   isOpen: boolean;
+  existingTrackers?: MonthlyBudgetTracker[];
   onClose: () => void;
   onCreate: (tracker: MonthlyBudgetTracker) => void;
 }
 
 export const MonthlyBudgetCreatorModal = ({
   isOpen,
+  existingTrackers = [],
   onClose,
   onCreate,
 }: MonthlyBudgetCreatorModalProps) => {
@@ -42,6 +46,11 @@ export const MonthlyBudgetCreatorModal = ({
   const endKey = endMonth !== "" ? toMonthKey(endYear, endMonth) : "";
   const bothChosen = startKey !== "" && endKey !== "";
   const isValidRange = bothChosen && startKey <= endKey;
+  const overlappingMonthKeys = isValidRange
+    ? getOverlappingMonthKeys(startKey, endKey, existingTrackers)
+    : [];
+  const overlapWarning = formatOverlapError(overlappingMonthKeys);
+  const hasOverlappingMonths = overlappingMonthKeys.length > 0;
 
   const months = isValidRange ? buildMonthRange(startKey, endKey) : [];
   const firstMonthBudget =
@@ -61,6 +70,13 @@ export const MonthlyBudgetCreatorModal = ({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!isValidRange || hasOverlappingMonths) {
+      if (overlapWarning) {
+        setError(overlapWarning);
+      }
+      return;
+    }
 
     const populatedMonths: MonthAllocation[] = [];
 
@@ -152,16 +168,28 @@ export const MonthlyBudgetCreatorModal = ({
                 month={startMonth}
                 year={startYear}
                 years={years}
-                onMonthChange={setStartMonth}
-                onYearChange={setStartYear}
+                onMonthChange={(m) => {
+                  setStartMonth(m);
+                  setError(null);
+                }}
+                onYearChange={(y) => {
+                  setStartYear(y);
+                  setError(null);
+                }}
               />
               <MonthYearPicker
                 label="End Month"
                 month={endMonth}
                 year={endYear}
                 years={years}
-                onMonthChange={setEndMonth}
-                onYearChange={setEndYear}
+                onMonthChange={(m) => {
+                  setEndMonth(m);
+                  setError(null);
+                }}
+                onYearChange={(y) => {
+                  setEndYear(y);
+                  setError(null);
+                }}
               />
             </div>
 
@@ -172,6 +200,16 @@ export const MonthlyBudgetCreatorModal = ({
                 className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm"
               >
                 End month must be the same as or after the start month.
+              </p>
+            )}
+
+            {/* Overlap warning if any selected month already exists in another tracker */}
+            {isValidRange && overlapWarning && (
+              <p
+                role="alert"
+                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+              >
+                {overlapWarning}
               </p>
             )}
 
@@ -243,6 +281,7 @@ export const MonthlyBudgetCreatorModal = ({
               </button>
               <button
                 type="submit"
+                disabled={hasOverlappingMonths}
                 className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 Create

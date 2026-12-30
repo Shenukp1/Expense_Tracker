@@ -363,4 +363,56 @@ describe("MonthlyBudgetEditorModal", () => {
       "min-h-11",
     );
   });
+
+  it("blocks saving when expanding into another tracker's months without flagging its own months", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const tracker = makeTracker();
+    const otherTracker: MonthlyBudgetTracker = {
+      id: "tracker-2",
+      startMonthKey: "2027-03",
+      endMonthKey: "2027-04",
+      months: [
+        {
+          monthKey: "2027-03",
+          year: 2027,
+          month: 2,
+          budget: 900,
+          transactions: [],
+        },
+        {
+          monthKey: "2027-04",
+          year: 2027,
+          month: 3,
+          budget: 950,
+          transactions: [],
+        },
+      ],
+    };
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={tracker}
+        existingTrackers={[tracker, otherTracker]}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    // Own months (Dec 2026 - Feb 2027) must not trigger an overlap warning
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
+
+    // Expand end month into Mar 2027 (owned by tracker-2)
+    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Cannot overlap existing budget months: Mar 2027 already exists in another tracker.",
+    );
+    const saveButton = screen.getByRole("button", { name: "Save Changes" });
+    expect(saveButton).toBeDisabled();
+    await user.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });

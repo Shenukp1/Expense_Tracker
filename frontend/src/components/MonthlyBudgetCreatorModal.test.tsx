@@ -4,6 +4,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import {
+  MonthlyBudgetTracker,
+  buildMonthRange,
+  formatMonthKey,
+  toMonthKey,
+} from "../types/monthlyBudgets";
 import { MonthlyBudgetCreatorModal } from "./MonthlyBudgetCreatorModal";
 
 // IMPORTANT_NOTE(shenukp1) Dec 27, 2026:
@@ -172,5 +178,41 @@ describe("MonthlyBudgetCreatorModal", () => {
     expect(screen.getByRole("button", { name: "Create" })).toHaveClass(
       "min-h-11",
     );
+  });
+
+  it("blocks submit and shows an error when the selected range overlaps an existing tracker", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    const febKey = toMonthKey(currentYear, 1);
+    const marKey = toMonthKey(currentYear, 2);
+    const existingTrackers: MonthlyBudgetTracker[] = [
+      {
+        id: "tracker-existing",
+        startMonthKey: febKey,
+        endMonthKey: marKey,
+        months: buildMonthRange(febKey, marKey),
+      },
+    ];
+
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        existingTrackers={existingTrackers}
+        onClose={vi.fn()}
+        onCreate={onCreate}
+      />,
+    );
+
+    // Select Jan -> Feb of currentYear (overlaps Feb)
+    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
+    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      `Cannot overlap existing budget months: ${formatMonthKey(febKey)} already exists in another tracker.`,
+    );
+    const createButton = screen.getByRole("button", { name: "Create" });
+    expect(createButton).toBeDisabled();
+    await user.click(createButton);
+    expect(onCreate).not.toHaveBeenCalled();
   });
 });

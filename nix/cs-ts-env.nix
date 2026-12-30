@@ -1,3 +1,5 @@
+# The purpose of this file is to define the Nix dev shell with .NET 8, Node 22, CSharpier, and PostgreSQL.
+
 {
   perSystem = { config, pkgs, ... }: {
     devShells.default = pkgs.mkShell {
@@ -6,6 +8,7 @@
         nodejs_22
         typescript-language-server
         csharpier
+        postgresql
       ];
 
       DOTNET_CLI_TELEMETRY_OPTOUT = "1";
