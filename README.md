@@ -94,9 +94,9 @@ Run both the frontend and backend test suites in reproducible Docker containers 
 
 - **Nix Flake untracked files**: Nix flakes ignore files not tracked by Git. If you create new files or modify configurations, ensure they are tracked:
 
-```bash
-git add <file>
-```
+   ```bash
+   $ git add <file>
+   ```
 
 - **Local dev URL**: When using `./runLocalDevelopment.sh`, PostgreSQL runs in `.pgdata/`, `INVITE_CODE` defaults to `dev-invite`, and the backend health check is at `http://localhost:8080/api/health`.
 
@@ -104,17 +104,17 @@ git add <file>
   - **Keep your data**: update the password inside Postgres, update `.env`, then restart `backend`:
 
     ```bash
-    docker compose exec postgres psql -U budget -d budget_tracker -c "ALTER USER budget WITH PASSWORD '<new-password>';"
-    docker compose up -d backend
+    $ docker compose exec postgres psql -U budget -d budget_tracker -c "ALTER USER budget WITH PASSWORD '<new-password>';"
+    $ docker compose up -d backend
     ```
 
   - **Wipe & start fresh**: run `docker compose down -v` (deletes all saved DB data), update `.env`, then run `docker compose up -d`.
 
 - **Reset a user password**: Run the admin command against the backend container (revokes all active sessions for that user):
 
-```bash
-docker compose exec backend dotnet backend.dll reset-password <username> <new-password>
-```
+   ```bash
+   $ docker compose exec backend dotnet backend.dll reset-password <username> <new-password>
+   ```
 
 - **Port conflicts**: Ensure ports `80` (HTTP) and `8080` are not in use by other services before running `docker-compose up`.
 
