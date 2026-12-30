@@ -23,7 +23,7 @@ describe("MonthlyBudgetsSection integration", () => {
     // Empty state shown initially
     expect(
       screen.getByText(
-        "No monthly budget trackers yet. Click + Add Budget Tracker to plan a multi-month horizon.",
+        "No monthly budget trackers yet. Create one to plan your spending horizon across one or more months.",
       ),
     ).toBeInTheDocument();
 
@@ -54,23 +54,18 @@ describe("MonthlyBudgetsSection integration", () => {
       within(trackerCard).getByText(`${decLabel} – ${febLabel}`),
     ).toBeInTheDocument();
     expect(within(trackerCard).getByText("3 months")).toBeInTheDocument();
-    const totalBudgetBlock =
-      within(trackerCard).getByText("Total Budget").parentElement!;
-    expect(within(totalBudgetBlock).getByText("$3,000")).toBeInTheDocument();
-    const remainingBlock =
-      within(trackerCard).getByText("Remaining").parentElement!;
-    expect(within(remainingBlock).getByText("$3,000")).toBeInTheDocument();
+    expect(within(trackerCard).getByText("$3,000")).toBeInTheDocument();
+    expect(within(trackerCard).getByText("$3,000 left")).toBeInTheDocument();
 
-    // 2. Open Add transactions from the tracker card and add an expense to Feb
-    await user.click(
-      within(trackerCard).getByRole("button", { name: "Add transactions" }),
-    );
+    // 2. Tap tracker card to open Monthly Transactions and add an expense to Feb
+    await user.click(trackerCard);
     await user.click(
       screen.getByRole("button", { name: `Add transactions for ${febLabel}` }),
     );
 
     await user.type(screen.getByLabelText("Transaction Name"), "Winter Coat");
     await user.type(screen.getByLabelText("Amount ($)"), "200");
+    await user.click(screen.getByRole("button", { name: "Expense" }));
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     // Feb month card progress bar and collapsible dropdown update
@@ -88,7 +83,9 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(screen.getByRole("button", { name: "Close modal" }));
     const updatedCardAfterTx = screen.getByRole("article");
     expect(within(updatedCardAfterTx).getByText("$200")).toBeInTheDocument();
-    expect(within(updatedCardAfterTx).getByText("$2,800")).toBeInTheDocument();
+    expect(
+      within(updatedCardAfterTx).getByText("$2,800 left"),
+    ).toBeInTheDocument();
     expect(
       within(updatedCardAfterTx).getByRole("progressbar", {
         name: "Overall budget used",
@@ -110,12 +107,8 @@ describe("MonthlyBudgetsSection integration", () => {
     // Close editor modal without saving
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    // 4. Move the transaction from Feb to Jan in AddMonthlyTransactions
-    await user.click(
-      within(screen.getByRole("article")).getByRole("button", {
-        name: "Add transactions",
-      }),
-    );
+    // 4. Tap tracker card and tap the transaction row to move it from Feb to Jan
+    await user.click(screen.getByRole("article"));
     await user.click(screen.getByRole("button", { name: "Edit Winter Coat" }));
     await user.selectOptions(screen.getByLabelText("Month"), janKey);
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -138,7 +131,7 @@ describe("MonthlyBudgetsSection integration", () => {
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    // Summary card now shows 2 months, $2,200 total, $200 net used, $2,000 remaining
+    // Summary card now shows 2 months, $2,200 total, $200 net used, $2,000 left
     const finalCard = screen.getByRole("article");
     expect(
       within(finalCard).getByText(`${decLabel} – ${janLabel}`),
@@ -146,12 +139,10 @@ describe("MonthlyBudgetsSection integration", () => {
     expect(within(finalCard).getByText("2 months")).toBeInTheDocument();
     expect(within(finalCard).getByText("$2,200")).toBeInTheDocument();
     expect(within(finalCard).getByText("$200")).toBeInTheDocument();
-    expect(within(finalCard).getByText("$2,000")).toBeInTheDocument();
+    expect(within(finalCard).getByText("$2,000 left")).toBeInTheDocument();
 
-    // Open transactions modal again to confirm moved transaction is preserved
-    await user.click(
-      within(finalCard).getByRole("button", { name: "Add transactions" }),
-    );
+    // Tap tracker card again to confirm moved transaction is preserved
+    await user.click(finalCard);
     expect(screen.getByText("Winter Coat")).toBeInTheDocument();
     expect(
       screen.getByRole("progressbar", { name: `${janLabel} budget usage` }),

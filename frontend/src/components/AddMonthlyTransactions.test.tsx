@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
 import { AddMonthlyTransactions } from "./AddMonthlyTransactions";
+import { AddTransactionModal } from "./AddTransactionModal";
 
 const createSampleTracker = (): MonthlyBudgetTracker => ({
   id: "tracker-1",
@@ -34,6 +35,21 @@ const createSampleTracker = (): MonthlyBudgetTracker => ({
       transactions: [
         { id: "tx-2", name: "Car Repair", amount: 650, type: "expense" },
       ],
+    },
+  ],
+});
+
+const createSecondTracker = (): MonthlyBudgetTracker => ({
+  id: "tracker-2",
+  startMonthKey: "2027-03",
+  endMonthKey: "2027-03",
+  months: [
+    {
+      monthKey: "2027-03",
+      year: 2027,
+      month: 2,
+      budget: 900,
+      transactions: [],
     },
   ],
 });
@@ -85,7 +101,7 @@ describe("AddMonthlyTransactions", () => {
     expect(nullContainer).toBeEmptyDOMElement();
   });
 
-  it("displays month cards with total budget and progress bar", () => {
+  it("displays month cards with total budget and editorial progress bars", () => {
     render(<StatefulWrapper initialTracker={createSampleTracker()} />);
 
     expect(screen.getByText("Dec 2026 – Feb 2027")).toBeInTheDocument();
@@ -102,12 +118,13 @@ describe("AddMonthlyTransactions", () => {
       name: "Jan 2027 budget usage",
     });
     expect(janBar).toHaveAttribute("aria-valuenow", "67");
+    expect(janBar.firstChild).toHaveClass("bg-olive");
 
     const febBar = screen.getByRole("progressbar", {
       name: "Feb 2027 budget usage",
     });
     expect(febBar).toHaveAttribute("aria-valuenow", "100");
-    expect(febBar.firstChild).toHaveClass("bg-rose-500");
+    expect(febBar.firstChild).toHaveClass("bg-terracotta");
 
     // Dec 2026 has no transactions so only Jan 2027 and Feb 2027 render toggles
     expect(
@@ -137,26 +154,37 @@ describe("AddMonthlyTransactions", () => {
     expect(onUpdateSpy).toHaveBeenCalledTimes(1);
     // Automatically expanded
     expect(screen.getByText("Groceries")).toBeInTheDocument();
-    expect(screen.getByText("-$250")).toBeInTheDocument();
+    expect(screen.getByText("-$250")).toHaveClass("text-terracotta");
     expect(
       screen.getByRole("progressbar", { name: "Dec 2026 budget usage" }),
     ).toHaveAttribute("aria-valuenow", "25");
 
-    // Add deposit to Dec 2026
+    // Add deposit to Dec 2026 via segmented toggle
     await user.click(
       screen.getByRole("button", { name: "Add transactions for Dec 2026" }),
     );
     await user.type(screen.getByLabelText("Transaction Name"), "Cashback");
     await user.type(screen.getByLabelText("Amount ($)"), "50");
-    await user.selectOptions(
-      screen.getByLabelText("Transaction Type"),
-      "deposit",
-    );
+
+    const typeGroup = screen.getByRole("group", { name: "Transaction Type" });
+    const expenseButton = within(typeGroup).getByRole("button", {
+      name: "Expense",
+    });
+    const depositButton = within(typeGroup).getByRole("button", {
+      name: "Deposit",
+    });
+    expect(expenseButton).toHaveAttribute("aria-pressed", "true");
+    expect(depositButton).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(depositButton);
+    expect(expenseButton).toHaveAttribute("aria-pressed", "false");
+    expect(depositButton).toHaveAttribute("aria-pressed", "true");
+
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     expect(screen.getByText("Cashback")).toBeInTheDocument();
     const depositAmount = screen.getByText("+$50");
-    expect(depositAmount).toHaveClass("text-emerald-600");
+    expect(depositAmount).toHaveClass("text-olive");
     expect(
       screen.getByRole("progressbar", { name: "Dec 2026 budget usage" }),
     ).toHaveAttribute("aria-valuenow", "20");
@@ -187,6 +215,25 @@ describe("AddMonthlyTransactions", () => {
     expect(screen.queryByText("Rent")).toBeNull();
   });
 
+  it("opens editing when tapping a transaction row", async () => {
+    const user = userEvent.setup();
+    render(<StatefulWrapper initialTracker={createSampleTracker()} />);
+
+    await user.click(
+      screen.getAllByRole("button", { name: "Show transactions (1)" })[0],
+    );
+
+    const rowButton = screen.getByRole("button", { name: "Edit Rent" });
+    expect(rowButton).toHaveClass("min-h-12");
+
+    // Clicking the transaction label inside the row button opens edit modal
+    await user.click(within(rowButton).getByText("Rent"));
+
+    expect(screen.getByText("Edit Transaction")).toBeInTheDocument();
+    expect(screen.getByLabelText("Transaction Name")).toHaveValue("Rent");
+    expect(screen.getByLabelText("Amount ($)")).toHaveValue(800);
+  });
+
   it("edits an existing transaction name, amount, and type", async () => {
     const user = userEvent.setup();
     render(<StatefulWrapper initialTracker={createSampleTracker()} />);
@@ -199,21 +246,23 @@ describe("AddMonthlyTransactions", () => {
 
     const nameInput = screen.getByLabelText("Transaction Name");
     const amountInput = screen.getByLabelText("Amount ($)");
-    const typeSelect = screen.getByLabelText("Transaction Type");
+    const expenseButton = screen.getByRole("button", { name: "Expense" });
+    const depositButton = screen.getByRole("button", { name: "Deposit" });
 
     expect(nameInput).toHaveValue("Rent");
     expect(amountInput).toHaveValue(800);
-    expect(typeSelect).toHaveValue("expense");
+    expect(expenseButton).toHaveAttribute("aria-pressed", "true");
+    expect(depositButton).toHaveAttribute("aria-pressed", "false");
 
     await user.clear(nameInput);
     await user.type(nameInput, "Rent Refund");
     await user.clear(amountInput);
     await user.type(amountInput, "150");
-    await user.selectOptions(typeSelect, "deposit");
+    await user.click(depositButton);
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByText("Rent Refund")).toBeInTheDocument();
-    expect(screen.getByText("+$150")).toHaveClass("text-emerald-600");
+    expect(screen.getByText("+$150")).toHaveClass("text-olive");
     expect(
       screen.getByRole("progressbar", { name: "Jan 2027 budget usage" }),
     ).toHaveAttribute("aria-valuenow", "0");
@@ -295,5 +344,98 @@ describe("AddMonthlyTransactions", () => {
       ),
     ).toBeInTheDocument();
     expect(onUpdateSpy).not.toHaveBeenCalled();
+  });
+
+  it("uses mobile-friendly input ergonomics in AddTransactionModal", async () => {
+    const user = userEvent.setup();
+    render(<StatefulWrapper initialTracker={createSampleTracker()} />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Add transactions for Dec 2026" }),
+    );
+
+    const nameInput = screen.getByLabelText("Transaction Name");
+    const amountInput = screen.getByLabelText("Amount ($)");
+    const monthSelect = screen.getByLabelText("Month");
+
+    expect(nameInput).toHaveClass("text-base");
+    expect(amountInput).toHaveAttribute("inputmode", "decimal");
+    expect(amountInput).toHaveClass("text-base");
+    expect(monthSelect).toHaveClass("text-base");
+  });
+});
+
+describe("AddTransactionModal multi-tracker support", () => {
+  it("switches trackers and updates available months cleanly", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const trackers = [createSampleTracker(), createSecondTracker()];
+
+    render(
+      <AddTransactionModal
+        isOpen={true}
+        trackers={trackers}
+        selectedTrackerId={trackers[0].id}
+        months={trackers[0].months}
+        defaultMonthKey={trackers[0].startMonthKey}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const trackerSelect = screen.getByLabelText("Budget Tracker");
+    expect(trackerSelect).toHaveValue("tracker-1");
+    expect(
+      within(trackerSelect).getByRole("option", {
+        name: "Dec 2026 – Feb 2027",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(trackerSelect).getByRole("option", { name: "Mar 2027" }),
+    ).toBeInTheDocument();
+
+    const monthSelect = screen.getByLabelText("Month");
+    expect(monthSelect).toHaveValue("2026-12");
+
+    await user.selectOptions(trackerSelect, "tracker-2");
+    expect(monthSelect).toHaveValue("2027-03");
+    expect(within(monthSelect).getAllByRole("option")).toHaveLength(1);
+    expect(
+      within(monthSelect).getByRole("option", { name: "Mar 2027" }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Transaction Name"), "Bonus");
+    await user.type(screen.getByLabelText("Amount ($)"), "120");
+    await user.click(screen.getByRole("button", { name: "Deposit" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        name: "Bonus",
+        amount: 120,
+        type: "deposit",
+        targetMonthKey: "2027-03",
+        targetTrackerId: "tracker-2",
+      },
+      undefined,
+    );
+  });
+
+  it("hides the Budget Tracker selector when only one tracker is provided", () => {
+    const tracker = createSampleTracker();
+
+    render(
+      <AddTransactionModal
+        isOpen={true}
+        trackers={[tracker]}
+        selectedTrackerId={tracker.id}
+        months={tracker.months}
+        defaultMonthKey={tracker.startMonthKey}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByLabelText("Budget Tracker")).toBeNull();
   });
 });

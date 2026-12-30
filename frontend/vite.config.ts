@@ -14,7 +14,9 @@ export default defineConfig({
         name: "Budget Tracker",
         short_name: "BudgetApp",
         description: "A homelab budget tracking PWA",
-        theme_color: "#ffffff",
+        display: "standalone",
+        theme_color: "#F4F1EA",
+        background_color: "#F4F1EA",
         icons: [
           {
             src: "icon-192x192.png",

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MonthlyBudgetTracker } from "../../types/monthlyBudgets";
@@ -41,7 +41,7 @@ const createMultiMonthTracker = (): MonthlyBudgetTracker => ({
 });
 
 describe("MonthlyBudgetTrackerCard", () => {
-  it("displays multi-month range and month-count badge", () => {
+  it("displays multi-month range and month count", () => {
     render(
       <MonthlyBudgetTrackerCard
         tracker={createMultiMonthTracker()}
@@ -54,7 +54,7 @@ describe("MonthlyBudgetTrackerCard", () => {
     expect(screen.getByText("3 months")).toBeInTheDocument();
   });
 
-  it("displays single-month range and singular badge", () => {
+  it("displays single-month range and singular count", () => {
     const tracker: MonthlyBudgetTracker = {
       id: "tracker-single",
       startMonthKey: "2026-12",
@@ -82,7 +82,7 @@ describe("MonthlyBudgetTrackerCard", () => {
     expect(screen.getByText("1 month")).toBeInTheDocument();
   });
 
-  it("computes total budget, net used, remaining, and progress bar aria values", () => {
+  it("computes total budget, net used, remaining, and olive progress bar aria values", () => {
     // totalBudget = 3000, expenses = 550.5, deposits = 150.5
     // netUsed = 400, remaining = 2600, percentUsed = Math.round(400 / 3000 * 100) = 13
     render(
@@ -94,19 +94,22 @@ describe("MonthlyBudgetTrackerCard", () => {
     );
 
     expect(screen.getByText("$3,000")).toBeInTheDocument();
+    expect(screen.getByText("total budget")).toBeInTheDocument();
     expect(screen.getByText("$400")).toBeInTheDocument();
-    expect(screen.getByText("$2,600")).toBeInTheDocument();
+    expect(screen.getByText("$2,600 left")).toBeInTheDocument();
     expect(screen.getByText("13%")).toBeInTheDocument();
 
-    const progressBar = screen.getByRole("progressbar");
+    const progressBar = screen.getByRole("progressbar", {
+      name: "Overall budget used",
+    });
     expect(progressBar).toHaveAttribute("aria-valuenow", "13");
     expect(progressBar).toHaveAttribute("aria-valuemin", "0");
     expect(progressBar).toHaveAttribute("aria-valuemax", "100");
-    expect(progressBar.className).toContain("bg-indigo-600");
-    expect(progressBar.className).not.toContain("bg-rose-500");
+    expect(progressBar.className).toContain("bg-olive");
+    expect(progressBar.className).not.toContain("bg-terracotta");
   });
 
-  it("handles over-budget state with rose progress bar and clamped percentage", () => {
+  it("handles over-budget state with terracotta progress bar and clamped percentage", () => {
     const tracker: MonthlyBudgetTracker = {
       id: "tracker-over",
       startMonthKey: "2026-12",
@@ -135,11 +138,12 @@ describe("MonthlyBudgetTrackerCard", () => {
 
     expect(screen.getByText("$500")).toBeInTheDocument();
     expect(screen.getByText("$700.25")).toBeInTheDocument();
-    expect(screen.getByText("-$200.25")).toBeInTheDocument();
+    const remainingText = screen.getByText("-$200.25 left");
+    expect(remainingText.className).toContain("text-terracotta");
 
     const progressBar = screen.getByRole("progressbar");
     expect(progressBar).toHaveAttribute("aria-valuenow", "100");
-    expect(progressBar.className).toContain("bg-rose-500");
+    expect(progressBar.className).toContain("bg-terracotta");
   });
 
   it("clamps netUsed to 0 when deposits exceed expenses and handles zero budget", () => {
@@ -170,14 +174,14 @@ describe("MonthlyBudgetTrackerCard", () => {
     );
 
     expect(screen.getAllByText("$0")).toHaveLength(2);
-    expect(screen.getByText("$190")).toBeInTheDocument();
+    expect(screen.getByText("$190 left")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute(
       "aria-valuenow",
       "0",
     );
   });
 
-  it("calls onEdit and onAddTransactions with the tracker", async () => {
+  it("opens transactions on card click/keyboard and isolates Edit button", async () => {
     const user = userEvent.setup();
     const tracker = createMultiMonthTracker();
     const onEdit = vi.fn();
@@ -191,12 +195,25 @@ describe("MonthlyBudgetTrackerCard", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const editButton = screen.getByRole("button", { name: "Edit" });
+    await user.click(editButton);
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledWith(tracker);
+    expect(onAddTransactions).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Add transactions" }));
+    fireEvent.keyDown(editButton, { key: "Enter" });
+    expect(onAddTransactions).not.toHaveBeenCalled();
+
+    const card = screen.getByRole("article");
+    await user.click(card);
     expect(onAddTransactions).toHaveBeenCalledTimes(1);
     expect(onAddTransactions).toHaveBeenCalledWith(tracker);
+
+    card.focus();
+    await user.keyboard("{Enter}");
+    expect(onAddTransactions).toHaveBeenCalledTimes(2);
+
+    await user.keyboard(" ");
+    expect(onAddTransactions).toHaveBeenCalledTimes(3);
   });
 });

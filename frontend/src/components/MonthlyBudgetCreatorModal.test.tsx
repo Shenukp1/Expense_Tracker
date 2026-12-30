@@ -134,4 +134,43 @@ describe("MonthlyBudgetCreatorModal", () => {
     ).toBeInTheDocument();
     expect(onCreate).not.toHaveBeenCalled();
   });
+
+  it("uses mobile-friendly inputMode, font sizing, and touch targets", async () => {
+    const user = userEvent.setup();
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onCreate={vi.fn()}
+      />,
+    );
+
+    const startMonth = screen.getByLabelText("Start Month");
+    const startYear = screen.getByLabelText("Start Month year");
+    const endMonth = screen.getByLabelText("End Month");
+    const endYear = screen.getByLabelText("End Month year");
+
+    for (const select of [startMonth, startYear, endMonth, endYear]) {
+      expect(select).toHaveClass("text-base", "min-h-11");
+    }
+
+    expect(screen.getByRole("button", { name: "Close modal" })).toHaveClass(
+      "min-w-11",
+      "min-h-11",
+    );
+
+    await user.selectOptions(startMonth, "0");
+    await user.selectOptions(endMonth, "0");
+
+    const janInput = screen.getByLabelText(`Budget for Jan ${currentYear}`);
+    expect(janInput).toHaveAttribute("inputmode", "decimal");
+    expect(janInput).toHaveClass("text-base", "min-h-11");
+
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass(
+      "min-h-11",
+    );
+    expect(screen.getByRole("button", { name: "Create" })).toHaveClass(
+      "min-h-11",
+    );
+  });
 });

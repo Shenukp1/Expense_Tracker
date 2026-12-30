@@ -54,75 +54,76 @@ export const MonthlyBudgetTrackerCard = ({
       : 0;
   const isOverBudget = totalExpenses - totalDeposits > totalBudget;
 
+  const handleCardKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onAddTransactions(tracker);
+    }
+  };
+
   return (
-    <article className="p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-all bg-slate-50/50 flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-bold text-slate-800">{rangeLabel}</span>
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-700 border-indigo-200 shrink-0">
-          {monthCountLabel}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 text-xs">
-        <div>
-          <span className="text-slate-400 block">Total Budget</span>
-          <span className="font-semibold text-slate-700">
-            {formatCurrency(totalBudget)}
-          </span>
+    <article
+      tabIndex={0}
+      onClick={() => onAddTransactions(tracker)}
+      onKeyDown={handleCardKeyDown}
+      className="bg-ivory border border-sand hover:border-sand-strong rounded-2xl p-5 flex flex-col gap-4 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 uppercase tracking-widest text-[11px] font-medium text-stone-muted">
+          <span>{rangeLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span>{monthCountLabel}</span>
         </div>
-        <div>
-          <span className="text-slate-400 block">Net Used</span>
-          <span className="font-semibold text-slate-700">
-            {formatCurrency(netUsed)}
-          </span>
-        </div>
-        <div>
-          <span className="text-slate-400 block">Remaining</span>
-          <span
-            className={`font-semibold ${
-              isOverBudget ? "text-rose-600" : "text-emerald-600"
-            }`}
-          >
-            {formatCurrency(remaining)}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <div className="flex justify-between text-[11px] text-slate-400">
-          <span>Overall Used</span>
-          <span>{percentUsed}%</span>
-        </div>
-        <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-          <div
-            role="progressbar"
-            aria-label="Overall budget used"
-            aria-valuenow={percentUsed}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className={`h-1.5 rounded-full transition-all ${
-              isOverBudget ? "bg-rose-500" : "bg-indigo-600"
-            }`}
-            style={{ width: `${percentUsed}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="flex items-center justify-end gap-2 pt-1">
         <button
           type="button"
-          onClick={() => onEdit(tracker)}
-          className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit(tracker);
+          }}
+          className="min-h-10 px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-cream-subtle rounded-full border border-sand transition-colors cursor-pointer shrink-0"
         >
           Edit
         </button>
-        <button
-          type="button"
-          onClick={() => onAddTransactions(tracker)}
-          className="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+      </div>
+
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="font-serif text-3xl sm:text-4xl text-ink tracking-tight">
+          {formatCurrency(totalBudget)}
+        </span>
+        <span className="text-xs text-stone-muted">total budget</span>
+      </div>
+
+      <div className="w-full bg-cream-subtle rounded-full h-1.5 overflow-hidden">
+        <div
+          role="progressbar"
+          aria-label="Overall budget used"
+          aria-valuenow={percentUsed}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className={`h-1.5 rounded-full transition-all ${
+            isOverBudget ? "bg-terracotta" : "bg-olive"
+          }`}
+          style={{ width: `${percentUsed}%` }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-stone-muted">
+          <span className="font-medium text-ink-soft">
+            {formatCurrency(netUsed)}
+          </span>{" "}
+          used · <span>{percentUsed}%</span>
+        </span>
+        <span
+          className={
+            isOverBudget
+              ? "font-medium text-terracotta"
+              : "font-medium text-olive"
+          }
         >
-          Add transactions
-        </button>
+          {formatCurrency(remaining)} left
+        </span>
       </div>
     </article>
   );

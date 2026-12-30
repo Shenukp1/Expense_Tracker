@@ -7,20 +7,18 @@ interface CardProps {
 
 export const Card = ({ title, subtitle, children, action }: CardProps) => {
   return (
-    <section className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 transition-all">
+    <section className="bg-ivory rounded-2xl border border-sand p-5">
       {(title || action) && (
-        <header className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div>
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-sand">
+          <div className="flex flex-col gap-0.5">
             {title && (
-              <h2 className="text-base font-semibold text-slate-800">
+              <h2 className="font-serif text-lg font-medium text-ink">
                 {title}
               </h2>
             )}
-            {subtitle && (
-              <p className="text-xs text-slate-500 pt-0.5">{subtitle}</p>
-            )}
+            {subtitle && <p className="text-xs text-stone-muted">{subtitle}</p>}
           </div>
-          {action && <div>{action}</div>}
+          {action && <div className="shrink-0">{action}</div>}
         </header>
       )}
       <div className={title || action ? "pt-4" : ""}>{children}</div>

@@ -159,28 +159,54 @@ export const AddMonthlyTransactions = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
-          <div className="flex flex-col gap-0.5">
-            <h3 className="text-base font-semibold text-slate-800">
-              Monthly Transactions
-            </h3>
-            <p className="text-xs text-slate-500">{rangeLabel}</p>
-          </div>
+    <div className="fixed inset-0 z-50 flex flex-col sm:items-center sm:justify-center bg-cream sm:bg-ink/35 sm:backdrop-blur-[2px] sm:p-4">
+      <div className="w-full h-full sm:h-auto sm:max-w-2xl sm:max-h-[85vh] bg-cream sm:bg-ivory sm:rounded-2xl sm:border sm:border-sand sm:shadow-xl flex flex-col overflow-hidden">
+        {/* Sticky top header */}
+        <div className="sticky top-0 z-10 pt-safe sm:pt-4 px-4 sm:px-5 pb-4 bg-ivory border-b border-sand flex items-center sm:flex-row-reverse justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-ink sm:text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer shrink-0"
           >
-            ✕
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-5 h-5 sm:hidden"
+            >
+              <path d="M19 12H5" />
+              <path d="M12 19l-7-7 7-7" />
+            </svg>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-5 h-5 hidden sm:block"
+            >
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
           </button>
+          <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+            <h3 className="font-serif text-xl text-ink leading-tight truncate">
+              Monthly Transactions
+            </h3>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-stone-muted truncate">
+              {rangeLabel}
+            </p>
+          </div>
         </div>
 
         {/* Month Cards */}
-        <div className="p-5 flex flex-col gap-4 overflow-y-auto">
+        <div className="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto flex-1 pb-safe">
           {tracker.months.map((m) => {
             const monthLabel = formatMonthKey(m.monthKey);
             const expenses = m.transactions
@@ -202,17 +228,17 @@ export const AddMonthlyTransactions = ({
             return (
               <div
                 key={m.monthKey}
-                className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col gap-3"
+                className="p-4 sm:p-5 rounded-2xl border border-sand bg-ivory flex flex-col gap-3.5"
               >
                 {/* Card Header */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-col gap-0.5">
-                    <h4 className="text-sm font-semibold text-slate-800">
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <h4 className="font-serif text-lg text-ink leading-tight">
                       {monthLabel}
                     </h4>
-                    <p className="text-xs text-slate-500">
-                      Total Budget:{" "}
-                      <span className="font-semibold text-slate-700">
+                    <p className="text-xs text-stone-muted">
+                      Budget{" "}
+                      <span className="font-serif text-sm text-ink">
                         {formatCurrency(m.budget)}
                       </span>
                     </p>
@@ -226,9 +252,9 @@ export const AddMonthlyTransactions = ({
                         initialTransaction: null,
                       })
                     }
-                    className="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer shrink-0"
+                    className="min-h-10 px-4 py-2 text-xs font-medium text-ivory bg-ink hover:bg-ink-soft rounded-full transition-colors cursor-pointer shrink-0"
                   >
-                    Add transactions
+                    + Add
                   </button>
                 </div>
 
@@ -240,22 +266,22 @@ export const AddMonthlyTransactions = ({
                     aria-valuenow={percentUsed}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden"
+                    className="w-full h-2 bg-sand rounded-full overflow-hidden"
                   >
                     <div
                       style={{ width: `${percentUsed}%` }}
                       className={`h-full rounded-full transition-all ${
-                        isOverBudget ? "bg-rose-500" : "bg-indigo-600"
+                        isOverBudget ? "bg-terracotta" : "bg-olive"
                       }`}
                     />
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600">
+                    <span className="text-stone-muted">
                       {formatCurrency(netUsed)} used
                     </span>
                     <span
                       className={`font-medium ${
-                        isOverBudget ? "text-rose-600" : "text-slate-600"
+                        isOverBudget ? "text-terracotta" : "text-stone-muted"
                       }`}
                     >
                       {formatCurrency(remaining)} remaining
@@ -263,61 +289,73 @@ export const AddMonthlyTransactions = ({
                   </div>
                 </div>
 
-                {/* Toggle Dropdown */}
+                {/* Collapsible Transactions List */}
                 {m.transactions.length > 0 && (
-                  <div className="flex flex-col gap-2 pt-2 border-t border-slate-200">
+                  <div className="flex flex-col gap-2.5 pt-3 border-t border-sand">
                     <button
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={() => toggleMonth(m.monthKey)}
-                      className="flex items-center justify-between w-full text-xs font-semibold text-slate-700 hover:text-indigo-600 py-1 cursor-pointer"
+                      className="flex items-center justify-between w-full min-h-10 px-1 text-xs font-medium text-stone-muted hover:text-ink transition-colors cursor-pointer"
                     >
                       <span>
                         {isExpanded
                           ? `Hide transactions (${m.transactions.length})`
                           : `Show transactions (${m.transactions.length})`}
                       </span>
-                      <span aria-hidden="true">{isExpanded ? "▲" : "▼"}</span>
+                      <span aria-hidden="true" className="text-stone-faint">
+                        {isExpanded ? "▴" : "▾"}
+                      </span>
                     </button>
 
                     {isExpanded && (
-                      <ul className="flex flex-col gap-2">
+                      <ul className="rounded-xl border border-sand bg-white divide-y divide-sand overflow-hidden">
                         {m.transactions.map((tx) => {
                           const isDeposit = tx.type === "deposit";
                           return (
-                            <li
-                              key={tx.id}
-                              className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-white border border-slate-200"
-                            >
-                              <span className="text-xs font-medium text-slate-800 truncate">
-                                {tx.name}
-                              </span>
-                              <div className="flex items-center gap-3 shrink-0">
-                                <span
-                                  className={`text-xs font-semibold ${
-                                    isDeposit
-                                      ? "text-emerald-600"
-                                      : "text-rose-600"
-                                  }`}
-                                >
-                                  {isDeposit
-                                    ? `+${formatCurrency(tx.amount)}`
-                                    : `-${formatCurrency(tx.amount)}`}
+                            <li key={tx.id}>
+                              <button
+                                type="button"
+                                aria-label={`Edit ${tx.name}`}
+                                onClick={() =>
+                                  setActiveModal({
+                                    defaultMonthKey: m.monthKey,
+                                    initialTransaction: tx,
+                                  })
+                                }
+                                className="w-full min-h-12 px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-ivory transition-colors cursor-pointer"
+                              >
+                                <span className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-2 h-2 rounded-full shrink-0 ${
+                                      isDeposit ? "bg-olive" : "bg-terracotta"
+                                    }`}
+                                  />
+                                  <span className="text-sm font-medium text-ink truncate">
+                                    {tx.name}
+                                  </span>
                                 </span>
-                                <button
-                                  type="button"
-                                  aria-label={`Edit ${tx.name}`}
-                                  onClick={() =>
-                                    setActiveModal({
-                                      defaultMonthKey: m.monthKey,
-                                      initialTransaction: tx,
-                                    })
-                                  }
-                                  className="px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-md cursor-pointer"
-                                >
-                                  Edit
-                                </button>
-                              </div>
+                                <span className="flex items-center gap-2 shrink-0">
+                                  <span
+                                    className={`font-serif text-base ${
+                                      isDeposit
+                                        ? "text-olive"
+                                        : "text-terracotta"
+                                    }`}
+                                  >
+                                    {isDeposit
+                                      ? `+${formatCurrency(tx.amount)}`
+                                      : `-${formatCurrency(tx.amount)}`}
+                                  </span>
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-stone-faint text-base leading-none"
+                                  >
+                                    ›
+                                  </span>
+                                </span>
+                              </button>
                             </li>
                           );
                         })}

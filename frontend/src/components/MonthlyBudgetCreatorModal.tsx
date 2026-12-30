@@ -93,130 +93,161 @@ export const MonthlyBudgetCreatorModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[85vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/35 backdrop-blur-[2px] sm:p-4">
+      <div className="bg-ivory w-full sm:max-w-lg max-h-[90dvh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-sand shadow-xl flex flex-col overflow-hidden">
+        {/* Mobile drag handle */}
+        <div className="flex justify-center pt-3 pb-1 sm:hidden">
+          <div className="w-10 h-1 rounded-full bg-sand-strong" />
+        </div>
+
         {/* Pinned top header */}
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
-          <h3 className="text-base font-semibold text-slate-800">
+        <div className="px-5 py-4 border-b border-sand flex items-center justify-between gap-3">
+          <h3 className="font-serif text-xl text-ink">
             Create Monthly Budget Tracker
           </h3>
           <button
             type="button"
             onClick={resetAndClose}
             aria-label="Close modal"
-            className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
           >
-            ✕
+            <svg
+              className="w-5 h-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
           </button>
         </div>
 
-        {/* Scrollable form body */}
+        {/* Scrollable form body with pinned footer */}
         <form
+          noValidate
           onSubmit={handleCreate}
-          className="p-5 flex flex-col gap-5 overflow-y-auto"
+          className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
-          {error && (
-            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-              {error}
-            </div>
-          )}
+          <div
+            className={`flex flex-col gap-5 overflow-y-auto flex-1 min-h-0 ${isValidRange ? "p-5" : "px-5 pt-5 pb-safe"}`}
+          >
+            {error && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+              >
+                {error}
+              </div>
+            )}
 
-          {/* Pick Start & End Months */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <MonthYearPicker
-              label="Start Month"
-              month={startMonth}
-              year={startYear}
-              years={years}
-              onMonthChange={setStartMonth}
-              onYearChange={setStartYear}
-            />
-            <MonthYearPicker
-              label="End Month"
-              month={endMonth}
-              year={endYear}
-              years={years}
-              onMonthChange={setEndMonth}
-              onYearChange={setEndYear}
-            />
+            {/* Pick Start & End Months */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <MonthYearPicker
+                label="Start Month"
+                month={startMonth}
+                year={startYear}
+                years={years}
+                onMonthChange={setStartMonth}
+                onYearChange={setStartYear}
+              />
+              <MonthYearPicker
+                label="End Month"
+                month={endMonth}
+                year={endYear}
+                years={years}
+                onMonthChange={setEndMonth}
+                onYearChange={setEndYear}
+              />
+            </div>
+
+            {/* Range warning if End is before Start */}
+            {bothChosen && !isValidRange && (
+              <p
+                role="alert"
+                className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm"
+              >
+                End month must be the same as or after the start month.
+              </p>
+            )}
+
+            {/* Only appears AFTER a valid range is chosen */}
+            {isValidRange && (
+              <>
+                {months.length > 1 && (
+                  <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={copyFirstToAll}
+                      onChange={(e) => setCopyFirstToAll(e.target.checked)}
+                      className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
+                    />
+                    Copy first month&apos;s budget to all months
+                  </label>
+                )}
+
+                {/* Generated Month Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {months.map((m, index) => {
+                    const isLocked = copyFirstToAll && index > 0;
+                    const value = isLocked
+                      ? firstMonthBudget
+                      : (budgetsByMonth[m.monthKey] ?? "");
+
+                    return (
+                      <div
+                        key={m.monthKey}
+                        className="p-3.5 rounded-xl border border-sand bg-cream flex flex-col gap-2"
+                      >
+                        <span className="block font-serif text-sm text-ink">
+                          {formatMonthKey(m.monthKey)}
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0.01"
+                          step="0.01"
+                          placeholder="Budget ($)"
+                          disabled={isLocked}
+                          value={value}
+                          aria-label={`Budget for ${formatMonthKey(m.monthKey)}`}
+                          onChange={(e) =>
+                            setBudgetsByMonth((prev) => ({
+                              ...prev,
+                              [m.monthKey]: e.target.value,
+                            }))
+                          }
+                          className="w-full text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink placeholder:text-stone-faint disabled:bg-cream-subtle disabled:text-stone-muted focus:outline-none focus:border-ink transition-colors"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Range warning if End is before Start */}
-          {bothChosen && !isValidRange && (
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-              End month must be the same as or after the start month.
-            </p>
-          )}
-
-          {/* Only appears AFTER a valid range is chosen */}
+          {/* Sticky Footer Actions */}
           {isValidRange && (
-            <>
-              {months.length > 1 && (
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={copyFirstToAll}
-                    onChange={(e) => setCopyFirstToAll(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  Copy first month&apos;s budget to all months
-                </label>
-              )}
-
-              {/* Generated Month Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {months.map((m, index) => {
-                  const isLocked = copyFirstToAll && index > 0;
-                  const value = isLocked
-                    ? firstMonthBudget
-                    : (budgetsByMonth[m.monthKey] ?? "");
-
-                  return (
-                    <div
-                      key={m.monthKey}
-                      className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col gap-1.5"
-                    >
-                      <span className="block text-xs font-semibold text-slate-700">
-                        {formatMonthKey(m.monthKey)}
-                      </span>
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="Budget ($)"
-                        disabled={isLocked}
-                        value={value}
-                        aria-label={`Budget for ${formatMonthKey(m.monthKey)}`}
-                        onChange={(e) =>
-                          setBudgetsByMonth((prev) => ({
-                            ...prev,
-                            [m.monthKey]: e.target.value,
-                          }))
-                        }
-                        className="w-full text-sm rounded-lg border border-slate-200 p-2 bg-white disabled:bg-slate-100 disabled:text-slate-500 focus:outline-none focus:border-indigo-500"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Footer Actions */}
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={resetAndClose}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer"
-                >
-                  Create
-                </button>
-              </div>
-            </>
+            <div className="px-5 pt-4 pb-safe border-t border-sand bg-ivory flex items-center justify-end gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                Create
+              </button>
+            </div>
           )}
         </form>
       </div>
@@ -244,10 +275,10 @@ const MonthYearPicker = ({
   const monthSelectId = useId();
 
   return (
-    <div>
+    <div className="flex flex-col gap-1.5">
       <label
         htmlFor={monthSelectId}
-        className="block text-xs font-semibold text-slate-600 pb-1"
+        className="block text-xs font-medium tracking-wide uppercase text-stone-muted"
       >
         {label}
       </label>
@@ -258,7 +289,7 @@ const MonthYearPicker = ({
           onChange={(e) =>
             onMonthChange(e.target.value === "" ? "" : Number(e.target.value))
           }
-          className="flex-1 text-sm rounded-lg border border-slate-200 p-2 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500"
+          className="flex-1 min-w-0 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink focus:outline-none focus:border-ink transition-colors"
         >
           <option value="">Month...</option>
           {MONTH_NAMES.map((name, idx) => (
@@ -272,7 +303,7 @@ const MonthYearPicker = ({
           aria-label={`${label} year`}
           value={year}
           onChange={(e) => onYearChange(Number(e.target.value))}
-          className="w-24 text-sm rounded-lg border border-slate-200 p-2 bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500"
+          className="w-28 sm:w-24 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink focus:outline-none focus:border-ink transition-colors"
         >
           {years.map((yr) => (
             <option key={yr} value={yr}>

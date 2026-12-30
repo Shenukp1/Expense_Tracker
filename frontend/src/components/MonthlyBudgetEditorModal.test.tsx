@@ -311,4 +311,56 @@ describe("MonthlyBudgetEditorModal", () => {
     ).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it("uses mobile-friendly inputMode, font sizing, olive badges, and touch targets", () => {
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={makeTracker()}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+
+    for (const label of [
+      "Start Month",
+      "Start Month year",
+      "End Month",
+      "End Month year",
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveClass("text-base", "min-h-11");
+    }
+
+    for (const label of [
+      "Budget for Dec 2026",
+      "Budget for Jan 2027",
+      "Budget for Feb 2027",
+    ]) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveAttribute("inputmode", "decimal");
+      expect(input).toHaveClass("text-base", "min-h-11");
+    }
+
+    expect(screen.getByText("1 transaction")).toHaveClass(
+      "bg-olive-soft",
+      "text-olive",
+      "border-olive-border",
+    );
+    expect(screen.getByText("2 transactions")).toHaveClass(
+      "bg-olive-soft",
+      "text-olive",
+      "border-olive-border",
+    );
+
+    expect(screen.getByRole("button", { name: "Close modal" })).toHaveClass(
+      "min-w-11",
+      "min-h-11",
+    );
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass(
+      "min-h-11",
+    );
+    expect(screen.getByRole("button", { name: "Save Changes" })).toHaveClass(
+      "min-h-11",
+    );
+  });
 });
