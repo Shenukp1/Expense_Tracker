@@ -363,4 +363,56 @@ describe("MonthlyBudgetEditorModal", () => {
       "min-h-11",
     );
   });
+
+  it("edits carryOverFromPrevious and confirms tracker deletion with server guardrail error display", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    const onDelete = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error(
+          "Cannot delete this tracker because December 2026 has existing transactions. Move or delete those transactions first.",
+        ),
+      )
+      .mockResolvedValueOnce(undefined);
+
+    render(
+      <MonthlyBudgetEditorModal
+        isOpen={true}
+        tracker={makeTracker({ carryOverFromPrevious: true })}
+        onClose={onClose}
+        onSave={onSave}
+        onDelete={onDelete}
+      />,
+    );
+
+    const carryCheckbox = screen.getByLabelText(
+      "Carry over balance from previous budget",
+    );
+    expect(carryCheckbox).toBeChecked();
+    await user.click(carryCheckbox);
+    expect(carryCheckbox).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Delete Tracker" }));
+    expect(
+      screen.getByRole("region", { name: "Confirm delete tracker" }),
+    ).toBeInTheDocument();
+
+    // First delete attempt fails with 409 message and keeps modal open
+    await user.click(screen.getByRole("button", { name: "Confirm Delete" }));
+    expect(
+      await screen.findByText(
+        "Cannot delete this tracker because December 2026 has existing transactions. Move or delete those transactions first.",
+      ),
+    ).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Second delete attempt succeeds and closes modal
+    await user.click(screen.getByRole("button", { name: "Delete Tracker" }));
+    await user.click(screen.getByRole("button", { name: "Confirm Delete" }));
+    expect(onDelete).toHaveBeenCalledTimes(2);
+    expect(onDelete).toHaveBeenCalledWith("tracker-1");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

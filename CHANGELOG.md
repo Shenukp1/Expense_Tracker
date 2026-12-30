@@ -16,6 +16,17 @@ Rules for entries:
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- Dynamic signed rollover calculator (`RolloverCalculator`) carrying surpluses and deficits chronologically across months and gap months when `carryOverFromPrevious` is enabled.
+- Tracker and transaction CRUD APIs (`/api/trackers`, `/api/transactions`) with PostgreSQL overlap conflict messages (`409`), deletion/shrink guardrails (`409`), and keyword/category/type/date search filters.
+- Unit and PostgreSQL integration tests for rollover calculation, overlap conflicts, guardrails, transaction search, and cross-user isolation.
+- Frontend API clients (`trackers.ts`, `categories.ts`), `carryOverFromPrevious` controls, inline tracker deletion confirmation, transaction date/category/notes fields, rollover badges, and `TransactionSearchPanel`.
+
+### Changed
+- Connected `AppShell`, `StartPage`, and `MonthlyBudgetsSection` to the backend API using the authenticated user's `currencyCode` formatting.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

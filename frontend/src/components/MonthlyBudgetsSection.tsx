@@ -1,19 +1,37 @@
 import { useState } from "react";
-import { MonthlyBudgetTrackerCard } from "./ui/MonthlyBudgetTrackerCard";
-import { MonthlyBudgetCreatorModal } from "./MonthlyBudgetCreatorModal";
-import { MonthlyBudgetEditorModal } from "./MonthlyBudgetEditorModal";
+import type { CurrencyCode } from "../api/auth";
+import type { CategoryDto } from "../api/categories";
+import {
+  createTracker,
+  createTransaction,
+  deleteTracker,
+  deleteTransaction,
+  getTrackers,
+  toSaveTrackerPayload,
+  updateTracker,
+  updateTransaction,
+} from "../api/trackers";
+import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
 import { AddMonthlyTransactions } from "./AddMonthlyTransactions";
 import {
   AddTransactionModal,
   TransactionFormPayload,
 } from "./AddTransactionModal";
-import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
+import { MonthlyBudgetCreatorModal } from "./MonthlyBudgetCreatorModal";
+import { MonthlyBudgetEditorModal } from "./MonthlyBudgetEditorModal";
+import { MonthlyBudgetTrackerCard } from "./ui/MonthlyBudgetTrackerCard";
 
 export interface MonthlyBudgetsSectionProps {
   trackers?: MonthlyBudgetTracker[];
   onTrackersChange?: React.Dispatch<
     React.SetStateAction<MonthlyBudgetTracker[]>
   >;
+  categories?: CategoryDto[];
+  currencyCode?: CurrencyCode;
+  isLoading?: boolean;
+  loadError?: string | null;
+  onRefreshTrackers?: () => Promise<void>;
+  onDataChanged?: () => void;
   isCreatorOpen?: boolean;
   onCreatorOpenChange?: (open: boolean) => void;
   isQuickAddTransactionOpen?: boolean;
@@ -23,6 +41,12 @@ export interface MonthlyBudgetsSectionProps {
 export const MonthlyBudgetsSection = ({
   trackers: controlledTrackers,
   onTrackersChange,
+  categories = [],
+  currencyCode = "USD",
+  isLoading = false,
+  loadError = null,
+  onRefreshTrackers,
+  onDataChanged,
   isCreatorOpen: controlledCreatorOpen,
   onCreatorOpenChange,
   isQuickAddTransactionOpen: controlledQuickAddOpen,
@@ -59,45 +83,84 @@ export const MonthlyBudgetsSection = ({
       ? (trackers.find((t) => t.id === transactionsTrackerId) ?? null)
       : null;
 
-  // TODO(security): Validate and persist tracker mutations via backend API
-  const handleCreateTracker = (tracker: MonthlyBudgetTracker) => {
-    updateTrackers((prev) => [...prev, tracker]);
+  const syncTrackers = async () => {
+    if (onRefreshTrackers) {
+      await onRefreshTrackers();
+    } else {
+      const fresh = await getTrackers();
+      updateTrackers(fresh);
+    }
+    onDataChanged?.();
   };
 
-  const handleReplaceTracker = (updatedTracker: MonthlyBudgetTracker) => {
-    updateTrackers((prev) =>
-      prev.map((t) => (t.id === updatedTracker.id ? updatedTracker : t)),
-    );
+  const handleCreateTracker = async (tracker: MonthlyBudgetTracker) => {
+    await createTracker(toSaveTrackerPayload(tracker));
+    await syncTrackers();
   };
 
-  const handleQuickAddTransaction = (payload: TransactionFormPayload) => {
-    const targetTrackerId = payload.targetTrackerId ?? trackers[0]?.id;
-    if (!targetTrackerId) return;
+  const handleSaveTracker = async (updatedTracker: MonthlyBudgetTracker) => {
+    await updateTracker(updatedTracker.id, toSaveTrackerPayload(updatedTracker));
+    await syncTrackers();
+  };
 
-    updateTrackers((prev) =>
-      prev.map((tracker) => {
-        if (tracker.id !== targetTrackerId) return tracker;
-        return {
-          ...tracker,
-          months: tracker.months.map((month) => {
-            if (month.monthKey !== payload.targetMonthKey) return month;
-            return {
-              ...month,
-              transactions: [
-                ...month.transactions,
-                {
-                  id: crypto.randomUUID(),
-                  name: payload.name,
-                  amount: payload.amount,
-                  type: payload.type,
-                },
-              ],
-            };
-          }),
-        };
-      }),
-    );
+  const handleDeleteTracker = async (trackerId: string) => {
+    await deleteTracker(trackerId);
+    await syncTrackers();
+  };
 
+  const resolveMonthAllocationId = (
+    payload: TransactionFormPayload,
+  ): string | undefined => {
+    if (payload.targetMonthAllocationId) {
+      return payload.targetMonthAllocationId;
+    }
+
+    for (const tracker of trackers) {
+      if (payload.targetTrackerId && tracker.id !== payload.targetTrackerId) {
+        continue;
+      }
+      const match = tracker.months.find(
+        (m) => m.monthKey === payload.targetMonthKey,
+      );
+      if (match?.id) {
+        return match.id;
+      }
+    }
+
+    return undefined;
+  };
+
+  const handleSaveTransaction = async (
+    payload: TransactionFormPayload,
+    existingId?: string,
+  ) => {
+    const requestPayload = {
+      monthAllocationId: resolveMonthAllocationId(payload),
+      monthKey: payload.targetMonthKey,
+      categoryId: payload.categoryId,
+      name: payload.name,
+      amount: payload.amount,
+      type: payload.type,
+      occurredOn: payload.occurredOn,
+      notes: payload.notes,
+    };
+
+    if (existingId) {
+      await updateTransaction(existingId, requestPayload);
+    } else {
+      await createTransaction(requestPayload);
+    }
+
+    await syncTrackers();
+  };
+
+  const handleDeleteTransaction = async (existingId: string) => {
+    await deleteTransaction(existingId);
+    await syncTrackers();
+  };
+
+  const handleQuickAddTransaction = async (payload: TransactionFormPayload) => {
+    await handleSaveTransaction(payload);
     setQuickAddTransactionOpen(false);
   };
 
@@ -105,7 +168,34 @@ export const MonthlyBudgetsSection = ({
 
   return (
     <section aria-label="Monthly budgets" className="flex flex-col gap-4">
-      {trackers.length === 0 ? (
+      {loadError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>{loadError}</span>
+          {onRefreshTrackers && (
+            <button
+              type="button"
+              onClick={() => void onRefreshTrackers().catch(() => undefined)}
+              className="min-h-9 px-3.5 py-1 text-xs font-medium bg-ivory text-terracotta border border-terracotta-border rounded-full hover:bg-cream transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      {isLoading && trackers.length === 0 ? (
+        <div
+          role="status"
+          className="bg-ivory border border-sand rounded-2xl p-8 text-center"
+        >
+          <p className="font-serif italic text-sm text-stone-muted">
+            Loading monthly budgets…
+          </p>
+        </div>
+      ) : trackers.length === 0 ? (
         <div className="bg-ivory border border-sand rounded-2xl p-8 text-center flex flex-col items-center gap-4">
           <p className="text-sm text-stone-muted max-w-sm">
             No monthly budget trackers yet. Create one to plan your spending
@@ -138,6 +228,7 @@ export const MonthlyBudgetsSection = ({
               <MonthlyBudgetTrackerCard
                 key={tracker.id}
                 tracker={tracker}
+                currencyCode={currencyCode}
                 onEdit={(t) => setEditingTrackerId(t.id)}
                 onAddTransactions={(t) => setTransactionsTrackerId(t.id)}
               />
@@ -148,6 +239,7 @@ export const MonthlyBudgetsSection = ({
 
       <MonthlyBudgetCreatorModal
         isOpen={isCreatorOpen}
+        currencyCode={currencyCode}
         onClose={() => setCreatorOpen(false)}
         onCreate={handleCreateTracker}
       />
@@ -155,15 +247,25 @@ export const MonthlyBudgetsSection = ({
       <MonthlyBudgetEditorModal
         isOpen={editingTracker !== null}
         tracker={editingTracker}
+        currencyCode={currencyCode}
         onClose={() => setEditingTrackerId(null)}
-        onSave={handleReplaceTracker}
+        onSave={handleSaveTracker}
+        onDelete={handleDeleteTracker}
       />
 
       <AddMonthlyTransactions
         isOpen={transactionsTracker !== null}
         tracker={transactionsTracker}
+        categories={categories}
+        currencyCode={currencyCode}
         onClose={() => setTransactionsTrackerId(null)}
-        onUpdateTracker={handleReplaceTracker}
+        onUpdateTracker={(updated) => {
+          updateTrackers((prev) =>
+            prev.map((t) => (t.id === updated.id ? updated : t)),
+          );
+        }}
+        onSaveTransaction={handleSaveTransaction}
+        onDeleteTransaction={handleDeleteTransaction}
       />
 
       {isQuickAddTransactionOpen && defaultQuickTracker && (
@@ -173,6 +275,8 @@ export const MonthlyBudgetsSection = ({
           selectedTrackerId={defaultQuickTracker.id}
           months={defaultQuickTracker.months}
           defaultMonthKey={defaultQuickTracker.startMonthKey}
+          categories={categories}
+          currencyCode={currencyCode}
           onClose={() => setQuickAddTransactionOpen(false)}
           onSubmit={handleQuickAddTransaction}
         />

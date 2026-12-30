@@ -1,10 +1,160 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import StartPage from "./StartPage";
-import { formatMonthKey, toMonthKey } from "../types/monthlyBudgets";
+import {
+  BudgetTransaction,
+  MonthlyBudgetTracker,
+  formatMonthKey,
+  toMonthKey,
+} from "../types/monthlyBudgets";
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+const mockStartPageFetch = () => {
+  let trackers: MonthlyBudgetTracker[] = [];
+  let nextTrackerNum = 1;
+  let nextAllocNum = 1;
+  let nextTxNum = 1;
+
+  const recompute = (): MonthlyBudgetTracker[] => {
+    const allMonths = trackers
+      .flatMap((t) => t.months.map((m) => ({ tracker: t, month: m })))
+      .sort((a, b) => a.month.monthKey.localeCompare(b.month.monthKey));
+
+    let prevEnding: number | null = null;
+    let prevTrackerId: string | null = null;
+    const computed = new Map<string, MonthlyBudgetTracker["months"][number]>();
+
+    for (const { tracker, month } of allMonths) {
+      const rolloverIn: number =
+        prevEnding === null
+          ? 0
+          : prevTrackerId === tracker.id
+            ? prevEnding
+            : (tracker.carryOverFromPrevious ?? true)
+              ? prevEnding
+              : 0;
+      const totalExpenses = month.transactions
+        .filter((x) => x.type === "expense")
+        .reduce((s, x) => s + x.amount, 0);
+      const totalDeposits = month.transactions
+        .filter((x) => x.type === "deposit")
+        .reduce((s, x) => s + x.amount, 0);
+      const effectiveBudget = month.budget + rolloverIn;
+      const endingBalance = effectiveBudget - totalExpenses + totalDeposits;
+
+      computed.set(month.id!, {
+        ...month,
+        rolloverIn,
+        effectiveBudget,
+        totalExpenses,
+        totalDeposits,
+        endingBalance,
+      });
+
+      prevEnding = endingBalance;
+      prevTrackerId = tracker.id;
+    }
+
+    return trackers.map((t) => ({
+      ...t,
+      months: t.months.map((m) => computed.get(m.id!)!),
+    }));
+  };
+
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    const url = typeof input === "string" ? input : input.toString();
+    const method = (init?.method ?? "GET").toUpperCase();
+    const body =
+      typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+
+    if (url === "/api/trackers" && method === "GET") {
+      return Promise.resolve(jsonResponse(recompute()));
+    }
+
+    if (url === "/api/trackers" && method === "POST") {
+      const id = `t-${nextTrackerNum++}`;
+      const months = body.months.map(
+        (m: { monthKey: string; budget: number }) => {
+          const [y, mm] = m.monthKey.split("-").map(Number);
+          return {
+            id: `a-${nextAllocNum++}`,
+            trackerId: id,
+            monthKey: m.monthKey,
+            year: y,
+            month: mm - 1,
+            budget: m.budget,
+            transactions: [] as BudgetTransaction[],
+          };
+        },
+      );
+      const created: MonthlyBudgetTracker = {
+        id,
+        startMonthKey: body.startMonthKey,
+        endMonthKey: body.endMonthKey,
+        carryOverFromPrevious: body.carryOverFromPrevious ?? true,
+        months,
+      };
+      trackers.push(created);
+      return Promise.resolve(
+        jsonResponse(
+          recompute().find((t) => t.id === id),
+          201,
+        ),
+      );
+    }
+
+    if (url === "/api/transactions" && method === "POST") {
+      const tx: BudgetTransaction = {
+        id: `tx-${nextTxNum++}`,
+        monthAllocationId: body.monthAllocationId,
+        monthKey: body.monthKey,
+        categoryId: body.categoryId ?? null,
+        categoryName: null,
+        name: body.name,
+        amount: body.amount,
+        type: body.type,
+        occurredOn: body.occurredOn,
+        notes: body.notes ?? null,
+      };
+      trackers = trackers.map((t) => ({
+        ...t,
+        months: t.months.map((m) =>
+          m.id === body.monthAllocationId || m.monthKey === body.monthKey
+            ? {
+                ...m,
+                transactions: [
+                  ...m.transactions,
+                  { ...tx, monthAllocationId: m.id, monthKey: m.monthKey },
+                ],
+              }
+            : m,
+        ),
+      }));
+      return Promise.resolve(jsonResponse(tx, 201));
+    }
+
+    if (url.startsWith("/api/transactions") && method === "GET") {
+      const allTxs = trackers.flatMap((t) =>
+        t.months.flatMap((m) => m.transactions),
+      );
+      return Promise.resolve(jsonResponse(allTxs));
+    }
+
+    throw new Error(`Unexpected fetch: ${method} ${url}`);
+  });
+};
 
 describe("StartPage", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("renders editorial header, switches to Recurring coming-soon tab and back", async () => {
     const user = userEvent.setup();
     render(<StartPage />);
@@ -75,7 +225,8 @@ describe("StartPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("updates live summary on budget creation and quick-adds a transaction to a selected tracker", async () => {
+  it("updates live summary on budget creation, quick-adds a transaction, and shows search panel", async () => {
+    mockStartPageFetch();
     const user = userEvent.setup();
     const year = new Date().getUTCFullYear() + 1;
 
@@ -110,10 +261,13 @@ describe("StartPage", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     expect(
-      screen.getByText("1 active tracker · $2,000 budgeted"),
+      await screen.findByText("1 active tracker · $2,000 budgeted"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Search transactions" }),
     ).toBeInTheDocument();
 
-    // Create second tracker (Feb–Mar year: $1,500 + $1,700 = $3,200) via the '+' pill menu
+    // Create second tracker (Feb–Mar year: $1,500 + $1,700 = $3,200)
     await user.click(
       screen.getByRole("button", { name: "Open quick add menu" }),
     );
@@ -135,7 +289,7 @@ describe("StartPage", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     expect(
-      screen.getByText("2 active trackers · $5,200 budgeted"),
+      await screen.findByText("2 active trackers · $5,200 budgeted"),
     ).toBeInTheDocument();
 
     // Quick-add a transaction targeting the second tracker's second month
@@ -159,10 +313,19 @@ describe("StartPage", () => {
     await user.click(screen.getByRole("button", { name: "Expense" }));
     await user.click(screen.getByRole("button", { name: "Create" }));
 
-    const [firstCard, secondCard] = screen.getAllByRole("article");
+    // Second tracker inherits Jan's $2,000 rollover -> effective = $3,200 + $2,000 = $5,200
+    // After $500 expense in Mar: $4,700 left
+    const [firstCard, secondCard] = await screen.findAllByRole("article");
     expect(within(firstCard).getByText("$0")).toBeInTheDocument();
     expect(within(firstCard).getByText("$2,000 left")).toBeInTheDocument();
+    expect(within(secondCard).getByText("+$2,000 rollover")).toBeInTheDocument();
+    expect(within(secondCard).getByText("$5,200")).toBeInTheDocument();
     expect(within(secondCard).getByText("$500")).toBeInTheDocument();
-    expect(within(secondCard).getByText("$2,700 left")).toBeInTheDocument();
-  });
+    expect(within(secondCard).getByText("$4,700 left")).toBeInTheDocument();
+    expect(
+      await within(
+        screen.getByRole("region", { name: "Search transactions" }),
+      ).findByText("Train Ticket"),
+    ).toBeInTheDocument();
+  }, 15000);
 });

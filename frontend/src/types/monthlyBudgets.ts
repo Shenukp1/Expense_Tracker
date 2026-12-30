@@ -17,16 +17,29 @@ export type TransactionType = "expense" | "deposit";
 
 export interface BudgetTransaction {
   id: string;
+  monthAllocationId?: string;
+  monthKey?: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
   name: string;
   amount: number;
   type: TransactionType;
+  occurredOn?: string; // "YYYY-MM-DD"
+  notes?: string | null;
 }
 
 export interface MonthAllocation {
+  id?: string;
+  trackerId?: string;
   monthKey: string; // "YYYY-MM", e.g. "2026-12"
   year: number;
   month: number; // 0 = Jan, 11 = Dec
   budget: number;
+  rolloverIn?: number;
+  effectiveBudget?: number;
+  totalExpenses?: number;
+  totalDeposits?: number;
+  endingBalance?: number;
   transactions: BudgetTransaction[];
 }
 
@@ -34,6 +47,7 @@ export interface MonthlyBudgetTracker {
   id: string;
   startMonthKey: string;
   endMonthKey: string;
+  carryOverFromPrevious?: boolean;
   months: MonthAllocation[];
 }
 
@@ -50,6 +64,17 @@ export const formatMonthKey = (monthKey: string): string => {
     year: "numeric",
     timeZone: "UTC",
   });
+};
+
+// Generates a sensible default YYYY-MM-DD date inside the given monthKey.
+export const getDefaultDateForMonth = (monthKey: string): string => {
+  const now = new Date();
+  const currentMonthKey = toMonthKey(now.getUTCFullYear(), now.getUTCMonth());
+  if (monthKey === currentMonthKey) {
+    const day = String(now.getUTCDate()).padStart(2, "0");
+    return `${monthKey}-${day}`;
+  }
+  return `${monthKey}-01`;
 };
 
 // Generates all months from startKey to endKey (inclusive).
@@ -92,7 +117,7 @@ export const buildMonthRange = (
 };
 
 // Returns any months that would be dropped by shrinking the range
-// and still contain transactions (used by the Editor Modal in Step 4).
+// and still contain transactions (used by the Editor Modal).
 export const getRemovedMonthsWithTransactions = (
   newStartKey: string,
   newEndKey: string,

@@ -9,6 +9,8 @@ import {
   useNavigate,
   useOutletContext,
 } from "react-router-dom";
+import { CategoryDto, getCategories } from "../api/categories";
+import { getTrackers } from "../api/trackers";
 import { useAuth } from "../context/AuthContext";
 import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
 import { BottomDock, BottomDockTab } from "./ui/BottomDock";
@@ -16,6 +18,12 @@ import { BottomDock, BottomDockTab } from "./ui/BottomDock";
 export interface AppShellContextValue {
   trackers: MonthlyBudgetTracker[];
   setTrackers: React.Dispatch<React.SetStateAction<MonthlyBudgetTracker[]>>;
+  categories: CategoryDto[];
+  setCategories: React.Dispatch<React.SetStateAction<CategoryDto[]>>;
+  isTrackersLoading: boolean;
+  trackersError: string | null;
+  refreshTrackers: () => Promise<void>;
+  refreshCategories: () => Promise<void>;
   isCreatorOpen: boolean;
   setIsCreatorOpen: (open: boolean) => void;
   isQuickTxOpen: boolean;
@@ -55,8 +63,82 @@ export const AppShell = () => {
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
   const [trackers, setTrackers] = useState<MonthlyBudgetTracker[]>([]);
+  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const [trackersError, setTrackersError] = useState<string | null>(null);
   const [isCreatorOpen, setIsCreatorOpen] = useState(false);
   const [isQuickTxOpen, setIsQuickTxOpen] = useState(false);
+
+  const userId = user?.id ?? null;
+
+  const refreshTrackers = useCallback(async () => {
+    if (!userId) return;
+    setTrackersError(null);
+    try {
+      const data = await getTrackers();
+      setTrackers(data);
+      setLoadedUserId(userId);
+    } catch (err) {
+      setTrackersError(
+        err instanceof Error ? err.message : "Failed to load budget trackers.",
+      );
+      throw err;
+    }
+  }, [userId]);
+
+  const refreshCategories = useCallback(async () => {
+    if (!userId) return;
+    const data = await getCategories();
+    setCategories(data);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadInitial = async () => {
+      try {
+        const [loadedTrackers, loadedCategories] = await Promise.all([
+          getTrackers(),
+          getCategories(),
+        ]);
+        if (!cancelled) {
+          setTrackers(loadedTrackers);
+          setCategories(loadedCategories);
+          setTrackersError(null);
+          setLoadedUserId(userId);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setTrackersError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load budget trackers.",
+          );
+          setLoadedUserId(userId);
+        }
+      }
+    };
+
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const visibleTrackers = useMemo(
+    () => (userId && loadedUserId === userId ? trackers : []),
+    [userId, loadedUserId, trackers],
+  );
+  const visibleCategories = useMemo(
+    () => (userId && loadedUserId === userId ? categories : []),
+    [userId, loadedUserId, categories],
+  );
+  const isTrackersLoading = Boolean(userId && loadedUserId !== userId);
+  const visibleError = userId ? trackersError : null;
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -85,23 +167,38 @@ export const AppShell = () => {
   }, [location.pathname, navigate]);
 
   const handleAddTransaction = useCallback(() => {
-    if (trackers.length === 0) return;
+    if (visibleTrackers.length === 0) return;
     setIsQuickTxOpen(true);
     if (location.pathname !== "/budgets") {
       navigate("/budgets");
     }
-  }, [location.pathname, navigate, trackers.length]);
+  }, [location.pathname, navigate, visibleTrackers.length]);
 
   const outletContext = useMemo<AppShellContextValue>(
     () => ({
-      trackers,
+      trackers: visibleTrackers,
       setTrackers,
+      categories: visibleCategories,
+      setCategories,
+      isTrackersLoading,
+      trackersError: visibleError,
+      refreshTrackers,
+      refreshCategories,
       isCreatorOpen,
       setIsCreatorOpen,
       isQuickTxOpen,
       setIsQuickTxOpen,
     }),
-    [trackers, isCreatorOpen, isQuickTxOpen],
+    [
+      visibleTrackers,
+      visibleCategories,
+      isTrackersLoading,
+      visibleError,
+      refreshTrackers,
+      refreshCategories,
+      isCreatorOpen,
+      isQuickTxOpen,
+    ],
   );
 
   if (isLoading) {
@@ -196,7 +293,7 @@ export const AppShell = () => {
       <BottomDock
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        hasTrackers={trackers.length > 0}
+        hasTrackers={visibleTrackers.length > 0}
         onAddMonthlyBudget={handleAddMonthlyBudget}
         onAddTransaction={handleAddTransaction}
       />
