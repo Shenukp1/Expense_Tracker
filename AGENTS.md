@@ -27,5 +27,6 @@ All agents working in this repository must follow the rules below.
     // Postgres stores months as 1-12, while the frontend helpers expect 0-11.
     // Convert at the API boundary so existing range helpers stay consistent.
     ```
+- **Preserve existing `IMPORTANT_NOTE` comments**: Never delete existing `IMPORTANT_NOTE` comments when modifying a file unless the code they explain is removed—update them in place when flags or behavior change.
 - **Follow-ups (`TODO`)**: Use `TODO(<author|category>) <Mon DD, YYYY>: <short note>` (or `TODO(security): <short note>`).
 - **Inline comments**: Use short single-line comments to explain tricky steps, formulas, or edge cases—not obvious code.
