@@ -1,3 +1,6 @@
+// The purpose of this file is to integration test income streams, recurring
+// commitments, lazy materialization, arrears, and postToBudget against Postgres.
+
 using System.Net;
 using System.Net.Http.Json;
 using backend.Models;

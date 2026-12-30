@@ -1,3 +1,6 @@
+// The purpose of this file is to expose authenticated endpoints for recurring
+// commitments, monthly views, archiving, and occurrence status updates.
+
 using backend.Middleware;
 using backend.Models;
 using backend.Repositories;
@@ -132,6 +135,7 @@ public static class RecurringEndpoints
                 {
                     var user = httpContext.GetAuthenticatedUser()!;
                     var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                    // Archive instead of hard-deleting so historical occurrences stay visible.
                     var archived = await recurringRepository.ArchiveAsync(user.Id, id, today, ct);
                     return archived is null
                         ? Results.NotFound(new ErrorResponse("Recurring commitment not found."))
@@ -179,6 +183,7 @@ public static class RecurringEndpoints
                         OccurrenceUpdateOutcome.CategoryNotFound => Results.NotFound(
                             new ErrorResponse(result.ErrorMessage ?? "Category not found.")
                         ),
+                        // Return 409 when postToBudget targets a month with no budget tracker yet.
                         OccurrenceUpdateOutcome.MissingMonthAllocation => Results.Conflict(
                             new ErrorResponse(
                                 result.ErrorMessage ?? "No budget tracker exists for this month."
@@ -214,6 +219,7 @@ public static class RecurringEndpoints
             return (null, "Commitment type must be 'bill' or 'savings'.");
         }
 
+        // Only savings commitments can be linked to a savings goal.
         if (
             string.Equals(commitmentType, "bill", StringComparison.Ordinal)
             && request.SavingsGoalId.HasValue
@@ -258,6 +264,7 @@ public static class RecurringEndpoints
         );
     }
 
+    // Check user ownership of optional foreign keys so callers cannot link another user's records.
     private static async Task<string?> ValidateReferencesAsync(
         RecurringRepository recurringRepository,
         Guid userId,

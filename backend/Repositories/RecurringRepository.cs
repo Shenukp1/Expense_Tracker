@@ -1,3 +1,6 @@
+// The purpose of this file is to manage Postgres persistence for recurring
+// commitments, lazy occurrence materialization, and occurrence status updates.
+
 using System.Globalization;
 using backend.Models;
 using backend.Services;
@@ -102,6 +105,9 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
             }
         }
 
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Lazily materialize occurrences with ON CONFLICT DO NOTHING so existing rows keep
+        // their original amount_due snapshot; editing a commitment's price only affects new rows.
         if (insertCommitmentIds.Count > 0)
         {
             const string insertSql = """
@@ -166,6 +172,7 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
             occurrencesByCommitment.TryGetValue(commitment.Id, out var occs);
             var snapshot = ArrearsCalculator.Calculate(occs ?? [], year, month);
 
+            // Hide archived commitments in months with no current rows and no unpaid arrears.
             if (
                 !commitment.IsActive
                 && snapshot.CurrentMonthOccurrences.Count == 0
@@ -311,6 +318,9 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
         return await GetByIdAsync(conn, userId, id, ct);
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // DELETE archives commitments (is_active = false and caps end_date) instead of deleting rows
+    // so payment history stays intact and no new occurrences materialize after today.
     public async Task<RecurringCommitmentDto?> ArchiveAsync(
         Guid userId,
         Guid id,
@@ -361,6 +371,9 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Lock the occurrence row and keep status updates plus postToBudget transaction
+        // inserts/deletes in one DB transaction so linked transactions never drift or duplicate.
         const string lockSql = """
             SELECT
                 ro.id,
@@ -404,6 +417,7 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
         if (string.Equals(status, "paid", StringComparison.Ordinal))
         {
             var nextTransactionId = row.TransactionId;
+            // Skip inserting when already linked so re-marking paid will not duplicate the transaction.
             if (postToBudget && nextTransactionId is null)
             {
                 if (overrideCategoryId.HasValue)
@@ -498,6 +512,7 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
                 UPDATE recurring_occurrences
                 SET
                     status = 'paid',
+                    -- Keep the original paid_at timestamp when updating an already-paid occurrence.
                     paid_at = CASE WHEN status = 'paid' THEN COALESCE(paid_at, NOW()) ELSE NOW() END,
                     transaction_id = @TransactionId,
                     updated_at = NOW()
@@ -560,6 +575,7 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
                 )
             );
 
+            // Moving away from paid removes the linked budget transaction inside the same tx.
             if (row.TransactionId.HasValue)
             {
                 const string deleteTxSql =
@@ -657,6 +673,7 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
         return row?.ToDto();
     }
 
+    // Cast date columns as text in SQL so Dapper round-trips yyyy-MM-dd cleanly into DateOnly.
     private static string FormatDate(DateOnly date) =>
         date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

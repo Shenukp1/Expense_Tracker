@@ -1,3 +1,6 @@
+// The purpose of this file is to unit test cadence date clamping, monthly income
+// projections, month-key parsing, and dynamic arrears calculation.
+
 using backend.Models;
 using backend.Services;
 using Xunit;

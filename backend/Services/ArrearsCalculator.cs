@@ -1,3 +1,6 @@
+// The purpose of this file is to compute dynamic unpaid multipliers,
+// carried arrears, and monthly totals from recurring occurrence rows.
+
 using backend.Models;
 
 namespace backend.Services;
@@ -14,6 +17,10 @@ public sealed record ArrearsSnapshot(
     decimal PaidThisMonthAmount
 );
 
+// IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+// Unpaid multiplier (2x, 3x) and cumulative due are computed dynamically from
+// snapshotted amount_due rows instead of stored on the commitment. Retroactively
+// marking a past month paid or skipped fixes future months with no cascading updates.
 public static class ArrearsCalculator
 {
     public static ArrearsSnapshot Calculate(
@@ -25,6 +32,7 @@ public static class ArrearsCalculator
         var (monthStart, monthEnd) = CadenceCalculator.GetMonthBounds(viewedYear, viewedMonth);
 
         var ordered = occurrences
+            // Exclude future months so viewing an earlier month only counts arrears up to it.
             .Where(o => o.DueDate <= monthEnd)
             .OrderBy(o => o.DueDate)
             .ThenBy(o => o.Id)
@@ -41,6 +49,7 @@ public static class ArrearsCalculator
         var cumulativeAmountDue = unpaidOccurrences.Sum(o => o.AmountDue);
         var carriedArrearsAmount = priorUnpaidOccurrences.Sum(o => o.AmountDue);
         var dueThisMonthAmount = currentMonthOccurrences
+            // Skipped occurrences do not count toward what is due this month.
             .Where(o => !string.Equals(o.Status, "skipped", StringComparison.Ordinal))
             .Sum(o => o.AmountDue);
         var paidThisMonthAmount = currentMonthOccurrences

@@ -1,3 +1,6 @@
+// The purpose of this file is to render the modal form for creating and
+// editing income streams.
+
 import { FormEvent, useEffect, useState } from "react";
 import type {
   IncomeCadence,
@@ -88,6 +91,7 @@ export const IncomeStreamModal = ({
         notes: notes.trim() || null,
       });
     } catch (err) {
+      // Keep the modal open on failure so the user does not lose their entries.
       setError(
         err instanceof Error ? err.message : "Failed to save income stream.",
       );

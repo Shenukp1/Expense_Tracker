@@ -1,3 +1,6 @@
+// The purpose of this file is to wrap API calls for recurring commitments,
+// monthly views, archiving, occurrence status updates, and categories.
+
 import type {
   CategoryOption,
   RecurringCommitment,

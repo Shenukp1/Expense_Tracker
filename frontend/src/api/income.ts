@@ -1,3 +1,6 @@
+// The purpose of this file is to wrap API calls for listing, creating,
+// updating, and deleting income streams.
+
 import type {
   IncomeStream,
   IncomeStreamPayload,
