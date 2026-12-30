@@ -1,3 +1,4 @@
+// The purpose of this file is to parse, validate, auto-detect, and safely serialize RFC 4180 CSV transaction data.
 using System.Globalization;
 using System.Text;
 using backend.Models;
@@ -88,6 +89,9 @@ public static class CsvService
     public static string EscapeTextField(string? value)
     {
         var text = value ?? string.Empty;
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Prefix text fields starting with formula triggers (=, +, -, @, tab, CR) so spreadsheets
+        // do not execute user-entered text as formulas on open. Numeric Amount cells bypass this helper.
         if (text.Length > 0 && IsFormulaPrefix(text[0]))
         {
             text = "'" + text;
@@ -630,6 +634,9 @@ public static class CsvService
             }
         }
 
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // When a bank CSV has no Type column (or the cell is blank), infer type from the signed amount:
+        // negative is an expense and positive is a deposit, after applying invertAmounts if checked.
         type ??= signedAmount < 0m ? "expense" : "deposit";
 
         var absAmount = Math.Round(Math.Abs(signedAmount), 2, MidpointRounding.AwayFromZero);

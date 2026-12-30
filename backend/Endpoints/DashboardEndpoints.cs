@@ -1,3 +1,4 @@
+// The purpose of this file is to expose the authenticated cash-flow overview and spending analytics endpoints.
 using System.Globalization;
 using backend.Middleware;
 using backend.Models;
@@ -177,6 +178,7 @@ public static class DashboardEndpoints
 
                             var amountDue = occ?.AmountDue ?? commitment.Amount;
 
+                            // Count both materialized unpaid rows and lazy unmaterialized past dues as arrears.
                             if (dueDate < monthStart)
                             {
                                 var isUnpaid =

@@ -1,3 +1,4 @@
+// The purpose of this file is to expose authenticated CSV export, preview, and transactional import endpoints.
 using System.Globalization;
 using System.Text;
 using backend.Middleware;
@@ -130,6 +131,9 @@ public static class CsvEndpoints
                     await using var conn = await dataSource.OpenConnectionAsync(ct);
 
                     var existingMonths = await LoadExistingMonthsAsync(conn, user.Id, ct);
+                    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+                    // Rows whose month has no existing month_allocation are flagged as skipped rather than
+                    // auto-creating trackers, keeping every imported transaction tied to a user-owned budget.
                     var preview = CsvService.Preview(
                         request.CsvContent,
                         request.Mapping,
@@ -237,6 +241,7 @@ public static class CsvEndpoints
                             {
                                 existingId = await conn.QuerySingleAsync<Guid>(
                                     new CommandDefinition(
+                                        // Match categories case-insensitively and reuse existing rows atomically within the import transaction.
                                         """
                                         INSERT INTO categories (user_id, name)
                                         VALUES (@UserId, @Name)

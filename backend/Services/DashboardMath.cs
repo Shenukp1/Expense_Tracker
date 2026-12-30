@@ -1,7 +1,10 @@
+// The purpose of this file is to provide date-range, recurrence, and signed rollover helpers for the dashboard and analytics endpoints.
 using System.Globalization;
 
 namespace backend.Services;
 
+// IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+// Named DashboardYearMonth to avoid clashing with backend.Models.YearMonth from the budgets feature.
 public readonly record struct DashboardYearMonth(int Year, int Month)
     : IComparable<DashboardYearMonth>
 {
@@ -211,6 +214,7 @@ public static class DashboardMath
 
         foreach (var allocation in ordered)
         {
+            // Only the first month of a new tracker checks carry_over_from_previous; months inside the same tracker always roll forward.
             var isNewTracker = previousTrackerId != allocation.TrackerId;
             var rolloverIn =
                 isNewTracker && !allocation.CarryOverFromPrevious ? 0m : runningRollover;

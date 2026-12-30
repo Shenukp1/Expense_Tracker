@@ -1,3 +1,4 @@
+// The purpose of this file is to integration test dashboard cash flow, spending analytics, CSV endpoints, and user isolation against PostgreSQL.
 using System.Net;
 using System.Net.Http.Json;
 using backend.Models;

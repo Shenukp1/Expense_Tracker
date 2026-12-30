@@ -1,3 +1,4 @@
+// The purpose of this file is to manage display currency, categories, CSV tools, password changes, and active sessions.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -98,6 +99,8 @@ export const SettingsPage = () => {
   }, []);
 
   const handleCurrencyChange = async (nextCurrency: CurrencyCode) => {
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Switching USD/CAD updates display formatting only; stored amounts are never FX-converted.
     if (!user || user.currencyCode === nextCurrency || currencyPending) return;
     setCurrencyError(null);
     setCurrencyNotice(null);

@@ -1,3 +1,4 @@
+// The purpose of this file is to fetch monthly cash-flow overview and spending analytics data from the backend API.
 import { apiFetch } from "./client";
 
 export interface CashflowOverviewResponse {

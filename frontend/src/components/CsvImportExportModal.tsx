@@ -1,3 +1,4 @@
+// The purpose of this file is to render the CSV export and column-mapped import preview dialog.
 import { useEffect, useState, type ChangeEvent } from "react";
 import type { CurrencyCode } from "../api/auth";
 import { ApiError } from "../api/client";
@@ -187,6 +188,8 @@ export const CsvImportExportModal = ({
   };
 
   const handleImport = async () => {
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Only send previewed readyRows; skipped rows lack a budget month_allocation and must not be auto-imported.
     if (!preview || preview.readyRows.length === 0) return;
     setError(null);
     setNotice(null);

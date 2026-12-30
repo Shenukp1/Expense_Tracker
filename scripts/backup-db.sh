@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# The purpose of this script is to create gzipped PostgreSQL backups and restore backups inside Docker Compose.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,6 +26,8 @@ if [[ $# -eq 0 ]]; then
     OUT_FILE="$BACKUP_DIR/budget-$(date +%Y%m%d-%H%M%S).sql.gz"
     trap 'rm -f "$OUT_FILE"' ERR
 
+    # IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    # Always pass -T to docker compose exec so stdout/stdin are not wrapped in a TTY when piping pg_dump/psql.
     docker compose -f "$COMPOSE_FILE" exec -T postgres \
         pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-privileges \
         | gzip > "$OUT_FILE"

@@ -1,3 +1,4 @@
+// The purpose of this file is to define request and response DTOs for cash-flow overview, spending analytics, and CSV import/export.
 namespace backend.Models;
 
 public sealed record CashflowOverviewResponse(

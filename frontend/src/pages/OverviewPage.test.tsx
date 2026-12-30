@@ -1,3 +1,4 @@
+// The purpose of this file is to test OverviewPage cash-flow cards, month switching, charts, and error retry states.
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";

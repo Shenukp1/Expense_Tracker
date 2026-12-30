@@ -1,3 +1,4 @@
+// The purpose of this file is to expose category CRUD API calls for the Settings page.
 import { apiFetch } from "./client";
 
 export interface CategoryDto {

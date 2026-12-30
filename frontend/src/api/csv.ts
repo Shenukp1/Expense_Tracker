@@ -1,3 +1,4 @@
+// The purpose of this file is to wrap the CSV export, preview, and import API endpoints.
 import { ApiError, apiFetch } from "./client";
 
 export interface CsvColumnMapping {

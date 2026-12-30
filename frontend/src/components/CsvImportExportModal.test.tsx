@@ -1,3 +1,4 @@
+// The purpose of this file is to test CSV file upload preview, column remapping, import, and export download behavior.
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

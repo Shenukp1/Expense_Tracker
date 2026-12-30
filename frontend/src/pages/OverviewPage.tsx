@@ -1,3 +1,4 @@
+// The purpose of this file is to display monthly cash-flow summary cards and Recharts spending analytics.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
