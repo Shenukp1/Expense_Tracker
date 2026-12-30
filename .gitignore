@@ -5,16 +5,23 @@ result-*
 # .NET
 bin/
 obj/
+backend/bin/
+backend/obj/
+backend.Tests/bin/
+backend.Tests/obj/
 *.user
 *.suo
 
 # Node
 node_modules/
+frontend/node_modules/
 dist/
+frontend/dist/
 dist-ssr/
 *.local
 
-# Logs and environment
+# Local database & environment
+.pgdata/
 *.log
 .env
 .env.local

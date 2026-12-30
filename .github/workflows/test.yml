@@ -1,4 +1,6 @@
-name: Frontend Tests
+# The purpose of this file is to run the Dockerized test suites on pushes, PRs, and manual runs.
+
+name: Tests
 
 on:
   push:
@@ -14,5 +16,5 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Run frontend tests
+      - name: Run frontend and backend tests
         run: ./runTest.sh
