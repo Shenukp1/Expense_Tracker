@@ -33,6 +33,8 @@ Rules for entries:
 - Updated `.gitignore` to ignore `.pgdata/` and per-project build/dependency folders.
 - Updated `README.md` with `.env` / `INVITE_CODE` setup and password reset instructions.
 - Updated backend C# code and tests to follow Google C# Style Guide typing and naming rules, and documented them in AGENTS.md.
+- Moved the Month selector directly below the Budget Tracker selector at the top of AddTransactionModal.
+- Sorted monthly budget tracker cards and the quick-add tracker selector chronologically by month.
 
 ### Fixed
 - Blocked overlapping budget months with inline errors when creating or editing trackers in the frontend.

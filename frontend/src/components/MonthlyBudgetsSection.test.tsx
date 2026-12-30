@@ -196,4 +196,51 @@ describe("MonthlyBudgetsSection integration", () => {
     );
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
   });
+
+  it("orders budget tracker cards chronologically regardless of creation or edit order", async () => {
+    const user = userEvent.setup();
+    const year = new Date().getUTCFullYear();
+    const janLabel = formatMonthKey(toMonthKey(year, 0));
+    const febLabel = formatMonthKey(toMonthKey(year, 1));
+    const marLabel = formatMonthKey(toMonthKey(year, 2));
+
+    render(<MonthlyBudgetsSection />);
+
+    // Create Feb first
+    await user.click(
+      screen.getByRole("button", { name: "+ Add Budget Tracker" }),
+    );
+    await user.selectOptions(screen.getByLabelText("Start Month"), "1");
+    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    await user.type(screen.getByLabelText(`Budget for ${febLabel}`), "1000");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    // Create Jan second -> cards must still appear as [Jan, Feb]
+    await user.click(
+      screen.getByRole("button", { name: "+ Add Budget Tracker" }),
+    );
+    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
+    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+    await user.type(screen.getByLabelText(`Budget for ${janLabel}`), "800");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    const cardsAfterCreate = screen.getAllByRole("article");
+    expect(cardsAfterCreate).toHaveLength(2);
+    expect(within(cardsAfterCreate[0]).getByText(janLabel)).toBeInTheDocument();
+    expect(within(cardsAfterCreate[1]).getByText(febLabel)).toBeInTheDocument();
+
+    // Edit Jan to Mar -> cards must re-order to [Feb, Mar]
+    await user.click(
+      within(cardsAfterCreate[0]).getByRole("button", { name: "Edit" }),
+    );
+    await user.selectOptions(screen.getByLabelText("Start Month"), "2");
+    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+    await user.type(screen.getByLabelText(`Budget for ${marLabel}`), "1200");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    const cardsAfterEdit = screen.getAllByRole("article");
+    expect(cardsAfterEdit).toHaveLength(2);
+    expect(within(cardsAfterEdit[0]).getByText(febLabel)).toBeInTheDocument();
+    expect(within(cardsAfterEdit[1]).getByText(marLabel)).toBeInTheDocument();
+  });
 });

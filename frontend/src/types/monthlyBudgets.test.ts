@@ -10,6 +10,7 @@ import {
   formatOverlapError,
   getOverlappingMonthKeys,
   getRemovedMonthsWithTransactions,
+  sortTrackersChronologically,
   toMonthKey,
 } from "./monthlyBudgets";
 
@@ -136,5 +137,49 @@ describe("monthlyBudgets helpers", () => {
     expect(formatOverlapError(["2027-01", "2027-02"])).toBe(
       "Cannot overlap existing budget months: Jan 2027, Feb 2027 already exist in another tracker.",
     );
+  });
+
+  it("sorts trackers chronologically across year boundaries without mutating input", () => {
+    const janNextYear: MonthlyBudgetTracker = {
+      id: "jan-2027",
+      startMonthKey: "2027-01",
+      endMonthKey: "2027-01",
+      months: buildMonthRange("2027-01", "2027-01"),
+    };
+    const febThisYear: MonthlyBudgetTracker = {
+      id: "feb-2026",
+      startMonthKey: "2026-02",
+      endMonthKey: "2026-02",
+      months: buildMonthRange("2026-02", "2026-02"),
+    };
+    const decThisYear: MonthlyBudgetTracker = {
+      id: "dec-2026",
+      startMonthKey: "2026-12",
+      endMonthKey: "2026-12",
+      months: buildMonthRange("2026-12", "2026-12"),
+    };
+    const janThisYear: MonthlyBudgetTracker = {
+      id: "jan-2026",
+      startMonthKey: "2026-01",
+      endMonthKey: "2026-01",
+      months: buildMonthRange("2026-01", "2026-01"),
+    };
+
+    const input = [janNextYear, febThisYear, decThisYear, janThisYear];
+    const sorted = sortTrackersChronologically(input);
+
+    expect(sorted.map((t) => t.id)).toEqual([
+      "jan-2026",
+      "feb-2026",
+      "dec-2026",
+      "jan-2027",
+    ]);
+    // Verify input array order was not mutated
+    expect(input.map((t) => t.id)).toEqual([
+      "jan-2027",
+      "feb-2026",
+      "dec-2026",
+      "jan-2026",
+    ]);
   });
 });

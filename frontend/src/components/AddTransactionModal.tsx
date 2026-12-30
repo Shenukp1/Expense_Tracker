@@ -241,6 +241,27 @@ const AddTransactionForm = ({
 
             <div className="flex flex-col gap-1.5">
               <label
+                htmlFor={monthId}
+                className="block text-xs font-medium text-stone-muted"
+              >
+                Month
+              </label>
+              <select
+                id={monthId}
+                value={targetMonthKey}
+                onChange={(e) => setTargetMonthKey(e.target.value)}
+                className={fieldClasses}
+              >
+                {activeMonths.map((m) => (
+                  <option key={m.monthKey} value={m.monthKey}>
+                    {formatMonthKey(m.monthKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
                 htmlFor={nameId}
                 className="block text-xs font-medium text-stone-muted"
               >
@@ -311,27 +332,6 @@ const AddTransactionForm = ({
                   Deposit
                 </button>
               </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor={monthId}
-                className="block text-xs font-medium text-stone-muted"
-              >
-                Month
-              </label>
-              <select
-                id={monthId}
-                value={targetMonthKey}
-                onChange={(e) => setTargetMonthKey(e.target.value)}
-                className={fieldClasses}
-              >
-                {activeMonths.map((m) => (
-                  <option key={m.monthKey} value={m.monthKey}>
-                    {formatMonthKey(m.monthKey)}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
 

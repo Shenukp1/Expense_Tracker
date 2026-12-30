@@ -385,6 +385,19 @@ describe("AddTransactionModal multi-tracker support", () => {
     );
 
     const trackerSelect = screen.getByLabelText("Budget Tracker");
+    const monthSelect = screen.getByLabelText("Month");
+    const nameInput = screen.getByLabelText("Transaction Name");
+
+    // Field order: Budget Tracker -> Month -> Transaction Name
+    expect(
+      trackerSelect.compareDocumentPosition(monthSelect) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      monthSelect.compareDocumentPosition(nameInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
     expect(trackerSelect).toHaveValue("tracker-1");
     expect(
       within(trackerSelect).getByRole("option", {
@@ -395,7 +408,6 @@ describe("AddTransactionModal multi-tracker support", () => {
       within(trackerSelect).getByRole("option", { name: "Mar 2027" }),
     ).toBeInTheDocument();
 
-    const monthSelect = screen.getByLabelText("Month");
     expect(monthSelect).toHaveValue("2026-12");
 
     await user.selectOptions(trackerSelect, "tracker-2");

@@ -137,3 +137,13 @@ export const formatOverlapError = (
     ? `Cannot overlap existing budget months: ${labels} already exists in another tracker.`
     : `Cannot overlap existing budget months: ${labels} already exist in another tracker.`;
 };
+
+// Orders trackers chronologically by start month (then end month) without mutating the input array.
+export const sortTrackersChronologically = (
+  trackers: MonthlyBudgetTracker[],
+): MonthlyBudgetTracker[] =>
+  [...trackers].sort(
+    (a, b) =>
+      a.startMonthKey.localeCompare(b.startMonthKey) ||
+      a.endMonthKey.localeCompare(b.endMonthKey),
+  );
