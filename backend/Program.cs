@@ -84,6 +84,8 @@ app.MapTransactionEndpoints();
 app.MapIncomeEndpoints();
 app.MapRecurringEndpoints();
 app.MapSavingsEndpoints();
+app.MapDashboardEndpoints();
+app.MapCsvEndpoints();
 
 app.Run();
 

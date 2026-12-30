@@ -119,6 +119,13 @@ git add <file>
 docker compose exec backend dotnet backend.dll reset-password <username> <new-password>
 ```
 
+- **Backups**: Create a timestamped compressed PostgreSQL dump in `backups/` or restore from an existing `.sql` / `.sql.gz` file:
+
+```bash
+./scripts/backup-db.sh
+./scripts/backup-db.sh --restore backups/<file>.sql.gz
+```
+
 - **Port conflicts**: Ensure ports `80` (HTTP) and `8080` are not in use by other services before running `docker-compose up`.
 
 ## Documentation

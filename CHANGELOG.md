@@ -16,6 +16,16 @@ Rules for entries:
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
+### Added
+- Cash-flow overview API (`/api/dashboard/cashflow`) and spending analytics API (`/api/analytics/spending`) with recurring arrears and dynamic signed rollover.
+- RFC 4180 CSV service and endpoints (`/api/csv/export`, `/api/csv/preview`, `/api/csv/import`) with formula-injection protection, bank CSV column mapping, and atomic transactional import.
+- Overview dashboard page with month switcher, cash-flow summary cards, and responsive Recharts monthly trend and category breakdown charts.
+- Settings page with live USD/CAD display currency toggle, category CRUD manager, CSV import/export modal, password change form, and session sign-out actions.
+- PostgreSQL backup and restore script (`scripts/backup-db.sh`) with README instructions and unit/integration/Vitest test coverage.
+- Subtle `Import / Export CSV` button in the Budgets page header (`StartPage`) that opens `CsvImportExportModal` and refreshes trackers after import.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added
