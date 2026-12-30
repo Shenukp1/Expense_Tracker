@@ -29,7 +29,7 @@ Rules for entries:
 - Code comment conventions in AGENTS.md (file-purpose headers and IMPORTANT_NOTE callouts).
 
 ### Changed
-- Updated `runTest.sh` and `.github/workflows/test.yml` to run both frontend and backend Docker test suites.
+- Updated `runTest.sh` with `--frontend`/`--backend` flags (running all suites by default) and split `.github/workflows/test.yml` into parallel Frontend and Backend test jobs.
 - Updated `.gitignore` to ignore `.pgdata/` and per-project build/dependency folders.
 - Updated `README.md` with `.env` / `INVITE_CODE` setup and password reset instructions.
 - Updated backend C# code and tests to follow Google C# Style Guide typing and naming rules, and documented them in AGENTS.md.

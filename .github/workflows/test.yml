@@ -10,11 +10,22 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  frontend-tests:
+    name: Frontend Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Run frontend and backend tests
-        run: ./runTest.sh
+      - name: Run frontend tests
+        run: ./runTest.sh --frontend
+
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run backend tests
+        run: ./runTest.sh --backend
