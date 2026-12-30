@@ -82,9 +82,9 @@ describe("MonthlyBudgetTrackerCard", () => {
     expect(screen.getByText("1 month")).toBeInTheDocument();
   });
 
-  it("computes total budget, net used, remaining, and olive progress bar aria values", () => {
+  it("computes total budget, net used, remaining, and decreasing olive progress bar aria values", () => {
     // totalBudget = 3000, expenses = 550.5, deposits = 150.5
-    // netUsed = 400, remaining = 2600, percentUsed = Math.round(400 / 3000 * 100) = 13
+    // netUsed = 400, remaining = 2600, percentRemaining = Math.round(2600 / 3000 * 100) = 87
     render(
       <MonthlyBudgetTrackerCard
         tracker={createMultiMonthTracker()}
@@ -97,19 +97,20 @@ describe("MonthlyBudgetTrackerCard", () => {
     expect(screen.getByText("total budget")).toBeInTheDocument();
     expect(screen.getByText("$400")).toBeInTheDocument();
     expect(screen.getByText("$2,600 left")).toBeInTheDocument();
-    expect(screen.getByText("13%")).toBeInTheDocument();
+    expect(screen.getByText("87%")).toBeInTheDocument();
 
     const progressBar = screen.getByRole("progressbar", {
-      name: "Overall budget used",
+      name: "Overall budget remaining",
     });
-    expect(progressBar).toHaveAttribute("aria-valuenow", "13");
+    expect(progressBar).toHaveAttribute("aria-valuenow", "87");
     expect(progressBar).toHaveAttribute("aria-valuemin", "0");
     expect(progressBar).toHaveAttribute("aria-valuemax", "100");
+    expect(progressBar).toHaveStyle({ width: "87%" });
     expect(progressBar.className).toContain("bg-olive");
     expect(progressBar.className).not.toContain("bg-terracotta");
   });
 
-  it("handles over-budget state with terracotta progress bar and clamped percentage", () => {
+  it("handles over-budget state with terracotta track, 0% remaining bar, and error text", () => {
     const tracker: MonthlyBudgetTracker = {
       id: "tracker-over",
       startMonthKey: "2026-12",
@@ -139,11 +140,15 @@ describe("MonthlyBudgetTrackerCard", () => {
     expect(screen.getByText("$500")).toBeInTheDocument();
     expect(screen.getByText("$700.25")).toBeInTheDocument();
     const remainingText = screen.getByText("-$200.25 left");
-    expect(remainingText.className).toContain("text-terracotta");
+    expect(remainingText.parentElement?.className).toContain("text-terracotta");
 
     const progressBar = screen.getByRole("progressbar");
-    expect(progressBar).toHaveAttribute("aria-valuenow", "100");
+    expect(progressBar).toHaveAttribute("aria-valuenow", "0");
+    expect(progressBar).toHaveStyle({ width: "0%" });
     expect(progressBar.className).toContain("bg-terracotta");
+    expect(progressBar.parentElement?.className).toContain(
+      "bg-terracotta-soft",
+    );
   });
 
   it("clamps netUsed to 0 when deposits exceed expenses and handles zero budget", () => {
@@ -179,6 +184,43 @@ describe("MonthlyBudgetTrackerCard", () => {
       "aria-valuenow",
       "0",
     );
+  });
+
+  it("clamps remaining bar to 100% when deposits exceed expenses on a positive budget", () => {
+    const tracker: MonthlyBudgetTracker = {
+      id: "tracker-surplus",
+      startMonthKey: "2026-12",
+      endMonthKey: "2026-12",
+      months: [
+        {
+          monthKey: "2026-12",
+          year: 2026,
+          month: 11,
+          budget: 500,
+          transactions: [
+            { id: "t1", name: "Bonus", amount: 200, type: "deposit" },
+            { id: "t2", name: "Coffee", amount: 10, type: "expense" },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <MonthlyBudgetTrackerCard
+        tracker={tracker}
+        onEdit={vi.fn()}
+        onAddTransactions={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("$690 left")).toBeInTheDocument();
+    expect(screen.getByText("100%")).toBeInTheDocument();
+    const progressBar = screen.getByRole("progressbar", {
+      name: "Overall budget remaining",
+    });
+    expect(progressBar).toHaveAttribute("aria-valuenow", "100");
+    expect(progressBar).toHaveStyle({ width: "100%" });
+    expect(progressBar.className).toContain("bg-olive");
   });
 
   it("opens transactions on card click/keyboard and isolates Edit button", async () => {

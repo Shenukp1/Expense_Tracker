@@ -7,7 +7,10 @@ import {
   AddTransactionModal,
   TransactionFormPayload,
 } from "./AddTransactionModal";
-import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
+import {
+  MonthlyBudgetTracker,
+  getOverlappingMonthKeys,
+} from "../types/monthlyBudgets";
 
 export interface MonthlyBudgetsSectionProps {
   trackers?: MonthlyBudgetTracker[];
@@ -61,13 +64,34 @@ export const MonthlyBudgetsSection = ({
 
   // TODO(security): Validate and persist tracker mutations via backend API
   const handleCreateTracker = (tracker: MonthlyBudgetTracker) => {
-    updateTrackers((prev) => [...prev, tracker]);
+    updateTrackers((prev) => {
+      if (
+        getOverlappingMonthKeys(
+          tracker.startMonthKey,
+          tracker.endMonthKey,
+          prev,
+        ).length > 0
+      ) {
+        return prev;
+      }
+      return [...prev, tracker];
+    });
   };
 
   const handleReplaceTracker = (updatedTracker: MonthlyBudgetTracker) => {
-    updateTrackers((prev) =>
-      prev.map((t) => (t.id === updatedTracker.id ? updatedTracker : t)),
-    );
+    updateTrackers((prev) => {
+      if (
+        getOverlappingMonthKeys(
+          updatedTracker.startMonthKey,
+          updatedTracker.endMonthKey,
+          prev,
+          updatedTracker.id,
+        ).length > 0
+      ) {
+        return prev;
+      }
+      return prev.map((t) => (t.id === updatedTracker.id ? updatedTracker : t));
+    });
   };
 
   const handleQuickAddTransaction = (payload: TransactionFormPayload) => {
@@ -148,6 +172,7 @@ export const MonthlyBudgetsSection = ({
 
       <MonthlyBudgetCreatorModal
         isOpen={isCreatorOpen}
+        existingTrackers={trackers}
         onClose={() => setCreatorOpen(false)}
         onCreate={handleCreateTracker}
       />
@@ -155,6 +180,7 @@ export const MonthlyBudgetsSection = ({
       <MonthlyBudgetEditorModal
         isOpen={editingTracker !== null}
         tracker={editingTracker}
+        existingTrackers={trackers}
         onClose={() => setEditingTrackerId(null)}
         onSave={handleReplaceTracker}
       />

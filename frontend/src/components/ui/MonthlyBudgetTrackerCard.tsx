@@ -48,9 +48,9 @@ export const MonthlyBudgetTrackerCard = ({
 
   const netUsed = Math.max(0, totalExpenses - totalDeposits);
   const remaining = totalBudget - totalExpenses + totalDeposits;
-  const percentUsed =
+  const percentRemaining =
     totalBudget > 0
-      ? Math.min(100, Math.round((netUsed / totalBudget) * 100))
+      ? Math.max(0, Math.min(100, Math.round((remaining / totalBudget) * 100)))
       : 0;
   const isOverBudget = totalExpenses - totalDeposits > totalBudget;
 
@@ -94,17 +94,23 @@ export const MonthlyBudgetTrackerCard = ({
         <span className="text-xs text-stone-muted">total budget</span>
       </div>
 
-      <div className="w-full bg-cream-subtle rounded-full h-1.5 overflow-hidden">
+      <div
+        className={`w-full rounded-full h-1.5 overflow-hidden ${
+          isOverBudget
+            ? "bg-terracotta-soft ring-1 ring-inset ring-terracotta-border"
+            : "bg-cream-subtle"
+        }`}
+      >
         <div
           role="progressbar"
-          aria-label="Overall budget used"
-          aria-valuenow={percentUsed}
+          aria-label="Overall budget remaining"
+          aria-valuenow={percentRemaining}
           aria-valuemin={0}
           aria-valuemax={100}
           className={`h-1.5 rounded-full transition-all ${
             isOverBudget ? "bg-terracotta" : "bg-olive"
           }`}
-          style={{ width: `${percentUsed}%` }}
+          style={{ width: `${percentRemaining}%` }}
         />
       </div>
 
@@ -113,7 +119,7 @@ export const MonthlyBudgetTrackerCard = ({
           <span className="font-medium text-ink-soft">
             {formatCurrency(netUsed)}
           </span>{" "}
-          used · <span>{percentUsed}%</span>
+          used
         </span>
         <span
           className={
@@ -122,7 +128,8 @@ export const MonthlyBudgetTrackerCard = ({
               : "font-medium text-olive"
           }
         >
-          {formatCurrency(remaining)} left
+          <span>{formatCurrency(remaining)} left</span> ·{" "}
+          <span>{percentRemaining}%</span>
         </span>
       </div>
     </article>

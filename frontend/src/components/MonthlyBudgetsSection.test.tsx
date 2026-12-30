@@ -68,18 +68,18 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(screen.getByRole("button", { name: "Expense" }));
     await user.click(screen.getByRole("button", { name: "Create" }));
 
-    // Feb month card progress bar and collapsible dropdown update
+    // Feb month card remaining progress bar and collapsible dropdown update
     const febProgress = screen.getByRole("progressbar", {
-      name: `${febLabel} budget usage`,
+      name: `${febLabel} budget remaining`,
     });
-    expect(febProgress).toHaveAttribute("aria-valuenow", "25");
+    expect(febProgress).toHaveAttribute("aria-valuenow", "75");
     expect(screen.getByText("Winter Coat")).toBeInTheDocument();
     expect(screen.getByText("-$200")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Hide transactions \(1\)/ }),
     ).toBeInTheDocument();
 
-    // Close transactions modal and verify summary card reflects usage
+    // Close transactions modal and verify summary card reflects remaining budget
     await user.click(screen.getByRole("button", { name: "Close modal" }));
     const updatedCardAfterTx = screen.getByRole("article");
     expect(within(updatedCardAfterTx).getByText("$200")).toBeInTheDocument();
@@ -88,9 +88,9 @@ describe("MonthlyBudgetsSection integration", () => {
     ).toBeInTheDocument();
     expect(
       within(updatedCardAfterTx).getByRole("progressbar", {
-        name: "Overall budget used",
+        name: "Overall budget remaining",
       }),
-    ).toHaveAttribute("aria-valuenow", "7");
+    ).toHaveAttribute("aria-valuenow", "93");
 
     // 3. Open Edit modal and try shrinking range over Feb (which has a transaction)
     await user.click(
@@ -113,13 +113,13 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.selectOptions(screen.getByLabelText("Month"), janKey);
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    // Verify transaction moved to Jan (200 / 1200 = 17%) and Feb is back to 0%
+    // Verify transaction moved to Jan (1000 / 1200 = 83% remaining) and Feb is back to 100%
     expect(
-      screen.getByRole("progressbar", { name: `${janLabel} budget usage` }),
-    ).toHaveAttribute("aria-valuenow", "17");
+      screen.getByRole("progressbar", { name: `${janLabel} budget remaining` }),
+    ).toHaveAttribute("aria-valuenow", "83");
     expect(
-      screen.getByRole("progressbar", { name: `${febLabel} budget usage` }),
-    ).toHaveAttribute("aria-valuenow", "0");
+      screen.getByRole("progressbar", { name: `${febLabel} budget remaining` }),
+    ).toHaveAttribute("aria-valuenow", "100");
 
     await user.click(screen.getByRole("button", { name: "Close modal" }));
 
@@ -145,7 +145,55 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(finalCard);
     expect(screen.getByText("Winter Coat")).toBeInTheDocument();
     expect(
-      screen.getByRole("progressbar", { name: `${janLabel} budget usage` }),
-    ).toHaveAttribute("aria-valuenow", "17");
+      screen.getByRole("progressbar", { name: `${janLabel} budget remaining` }),
+    ).toHaveAttribute("aria-valuenow", "83");
+  });
+
+  it("prevents creating or editing trackers with overlapping months", async () => {
+    const user = userEvent.setup();
+    const year = new Date().getUTCFullYear();
+    const janLabel = formatMonthKey(toMonthKey(year, 0));
+    const febLabel = formatMonthKey(toMonthKey(year, 1));
+    const marLabel = formatMonthKey(toMonthKey(year, 2));
+
+    render(<MonthlyBudgetsSection />);
+
+    // Create first tracker: Jan - Feb
+    await user.click(
+      screen.getByRole("button", { name: "+ Add Budget Tracker" }),
+    );
+    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
+    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    await user.type(screen.getByLabelText(`Budget for ${janLabel}`), "1000");
+    await user.type(screen.getByLabelText(`Budget for ${febLabel}`), "1000");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    // Try creating an overlapping tracker: Feb - Mar
+    await user.click(
+      screen.getByRole("button", { name: "+ Add Budget Tracker" }),
+    );
+    await user.selectOptions(screen.getByLabelText("Start Month"), "1");
+    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      `Cannot overlap existing budget months: ${febLabel} already exists in another tracker.`,
+    );
+    expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+
+    // Fix range to non-overlapping Mar and create successfully
+    await user.selectOptions(screen.getByLabelText("Start Month"), "2");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.type(screen.getByLabelText(`Budget for ${marLabel}`), "900");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    const cards = screen.getAllByRole("article");
+    expect(cards).toHaveLength(2);
+
+    // Edit second tracker (Mar) and try expanding back into Feb
+    await user.click(within(cards[1]).getByRole("button", { name: "Edit" }));
+    await user.selectOptions(screen.getByLabelText("Start Month"), "1");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      `Cannot overlap existing budget months: ${febLabel} already exists in another tracker.`,
+    );
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
   });
 });

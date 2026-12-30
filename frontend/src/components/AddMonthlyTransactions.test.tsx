@@ -110,20 +110,21 @@ describe("AddMonthlyTransactions", () => {
     expect(screen.getByText("$500")).toBeInTheDocument();
 
     const decBar = screen.getByRole("progressbar", {
-      name: "Dec 2026 budget usage",
+      name: "Dec 2026 budget remaining",
     });
-    expect(decBar).toHaveAttribute("aria-valuenow", "0");
+    expect(decBar).toHaveAttribute("aria-valuenow", "100");
 
     const janBar = screen.getByRole("progressbar", {
-      name: "Jan 2027 budget usage",
+      name: "Jan 2027 budget remaining",
     });
-    expect(janBar).toHaveAttribute("aria-valuenow", "67");
+    expect(janBar).toHaveAttribute("aria-valuenow", "33");
     expect(janBar.firstChild).toHaveClass("bg-olive");
 
     const febBar = screen.getByRole("progressbar", {
-      name: "Feb 2027 budget usage",
+      name: "Feb 2027 budget remaining",
     });
-    expect(febBar).toHaveAttribute("aria-valuenow", "100");
+    expect(febBar).toHaveAttribute("aria-valuenow", "0");
+    expect(febBar).toHaveClass("bg-terracotta-soft");
     expect(febBar.firstChild).toHaveClass("bg-terracotta");
 
     // Dec 2026 has no transactions so only Jan 2027 and Feb 2027 render toggles
@@ -156,8 +157,8 @@ describe("AddMonthlyTransactions", () => {
     expect(screen.getByText("Groceries")).toBeInTheDocument();
     expect(screen.getByText("-$250")).toHaveClass("text-terracotta");
     expect(
-      screen.getByRole("progressbar", { name: "Dec 2026 budget usage" }),
-    ).toHaveAttribute("aria-valuenow", "25");
+      screen.getByRole("progressbar", { name: "Dec 2026 budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "75");
 
     // Add deposit to Dec 2026 via segmented toggle
     await user.click(
@@ -186,8 +187,8 @@ describe("AddMonthlyTransactions", () => {
     const depositAmount = screen.getByText("+$50");
     expect(depositAmount).toHaveClass("text-olive");
     expect(
-      screen.getByRole("progressbar", { name: "Dec 2026 budget usage" }),
-    ).toHaveAttribute("aria-valuenow", "20");
+      screen.getByRole("progressbar", { name: "Dec 2026 budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "80");
     expect(screen.getByText("$800 remaining")).toBeInTheDocument();
   });
 
@@ -264,8 +265,8 @@ describe("AddMonthlyTransactions", () => {
     expect(screen.getByText("Rent Refund")).toBeInTheDocument();
     expect(screen.getByText("+$150")).toHaveClass("text-olive");
     expect(
-      screen.getByRole("progressbar", { name: "Jan 2027 budget usage" }),
-    ).toHaveAttribute("aria-valuenow", "0");
+      screen.getByRole("progressbar", { name: "Jan 2027 budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("$1,350 remaining")).toBeInTheDocument();
   });
 
@@ -283,16 +284,16 @@ describe("AddMonthlyTransactions", () => {
     await user.selectOptions(screen.getByLabelText("Month"), "2026-12");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    // Dec 2026 is auto-expanded and shows Rent
+    // Dec 2026 is auto-expanded and shows Rent (20% remaining)
     expect(screen.getByText("Rent")).toBeInTheDocument();
     expect(
-      screen.getByRole("progressbar", { name: "Dec 2026 budget usage" }),
-    ).toHaveAttribute("aria-valuenow", "80");
+      screen.getByRole("progressbar", { name: "Dec 2026 budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "20");
 
-    // Jan 2027 is now at 0%
+    // Jan 2027 is now back to 100% remaining
     expect(
-      screen.getByRole("progressbar", { name: "Jan 2027 budget usage" }),
-    ).toHaveAttribute("aria-valuenow", "0");
+      screen.getByRole("progressbar", { name: "Jan 2027 budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "100");
   });
 
   it("deletes a transaction", async () => {
@@ -309,8 +310,8 @@ describe("AddMonthlyTransactions", () => {
 
     expect(screen.queryByText("Rent")).toBeNull();
     expect(
-      screen.getByRole("progressbar", { name: "Jan 2027 budget usage" }),
-    ).toHaveAttribute("aria-valuenow", "0");
+      screen.getByRole("progressbar", { name: "Jan 2027 budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "100");
   });
 
   it("blocks submit and shows inline validation errors for invalid inputs", async () => {

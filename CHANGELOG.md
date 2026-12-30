@@ -32,6 +32,11 @@ Rules for entries:
 - Updated `runTest.sh` and `.github/workflows/test.yml` to run both frontend and backend Docker test suites.
 - Updated `.gitignore` to ignore `.pgdata/` and per-project build/dependency folders.
 - Updated `README.md` with `.env` / `INVITE_CODE` setup and password reset instructions.
+- Updated backend C# code and tests to follow Google C# Style Guide typing and naming rules, and documented them in AGENTS.md.
+
+### Fixed
+- Blocked overlapping budget months with inline errors when creating or editing trackers in the frontend.
+- Changed budget progress bars to decrease as money is spent, showing remaining budget percentage and over-budget warning state.
 
 ### Removed
 - Removed hardcoded `/api/budget` stub endpoint.

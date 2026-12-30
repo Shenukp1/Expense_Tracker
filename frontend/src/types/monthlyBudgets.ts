@@ -104,3 +104,36 @@ export const getRemovedMonthsWithTransactions = (
       m.transactions.length > 0,
   );
 };
+
+// Returns month keys in the candidate range that already exist in another tracker.
+export const getOverlappingMonthKeys = (
+  startKey: string,
+  endKey: string,
+  existingTrackers: MonthlyBudgetTracker[],
+  excludeTrackerId?: string,
+): string[] => {
+  if (!startKey || !endKey || startKey > endKey) return [];
+
+  const existingKeys = new Set<string>();
+  for (const tracker of existingTrackers) {
+    if (tracker.id === excludeTrackerId) continue;
+    for (const month of tracker.months) {
+      existingKeys.add(month.monthKey);
+    }
+  }
+
+  return buildMonthRange(startKey, endKey)
+    .map((m) => m.monthKey)
+    .filter((key) => existingKeys.has(key));
+};
+
+export const formatOverlapError = (
+  overlappingMonthKeys: string[],
+): string | null => {
+  if (overlappingMonthKeys.length === 0) return null;
+
+  const labels = overlappingMonthKeys.map(formatMonthKey).join(", ");
+  return overlappingMonthKeys.length === 1
+    ? `Cannot overlap existing budget months: ${labels} already exists in another tracker.`
+    : `Cannot overlap existing budget months: ${labels} already exist in another tracker.`;
+};

@@ -5,6 +5,8 @@ import {
   MonthlyBudgetTracker,
   buildMonthRange,
   formatMonthKey,
+  formatOverlapError,
+  getOverlappingMonthKeys,
   getRemovedMonthsWithTransactions,
   toMonthKey,
 } from "../types/monthlyBudgets";
@@ -12,6 +14,7 @@ import {
 export interface MonthlyBudgetEditorModalProps {
   isOpen: boolean;
   tracker: MonthlyBudgetTracker | null;
+  existingTrackers?: MonthlyBudgetTracker[];
   onClose: () => void;
   onSave: (updatedTracker: MonthlyBudgetTracker) => void;
 }
@@ -27,6 +30,7 @@ const parseMonthKey = (monthKey: string): { year: number; month: number } => {
 export const MonthlyBudgetEditorModal = ({
   isOpen,
   tracker,
+  existingTrackers = [],
   onClose,
   onSave,
 }: MonthlyBudgetEditorModalProps) => {
@@ -36,6 +40,7 @@ export const MonthlyBudgetEditorModal = ({
     <MonthlyBudgetEditorForm
       key={tracker.id}
       tracker={tracker}
+      existingTrackers={existingTrackers}
       onClose={onClose}
       onSave={onSave}
     />
@@ -44,12 +49,14 @@ export const MonthlyBudgetEditorModal = ({
 
 interface MonthlyBudgetEditorFormProps {
   tracker: MonthlyBudgetTracker;
+  existingTrackers: MonthlyBudgetTracker[];
   onClose: () => void;
   onSave: (updatedTracker: MonthlyBudgetTracker) => void;
 }
 
 const MonthlyBudgetEditorForm = ({
   tracker,
+  existingTrackers,
   onClose,
   onSave,
 }: MonthlyBudgetEditorFormProps) => {
@@ -96,6 +103,11 @@ const MonthlyBudgetEditorForm = ({
     ? getRemovedMonthsWithTransactions(startKey, endKey, tracker.months)
     : [];
   const hasBlockedRemovals = removedWithTransactions.length > 0;
+  const overlappingMonthKeys = isValidRange
+    ? getOverlappingMonthKeys(startKey, endKey, existingTrackers, tracker.id)
+    : [];
+  const overlapWarning = formatOverlapError(overlappingMonthKeys);
+  const hasOverlappingMonths = overlappingMonthKeys.length > 0;
 
   const affectedMonthLabels = removedWithTransactions
     .map((m) => formatMonthKey(m.monthKey))
@@ -112,7 +124,7 @@ const MonthlyBudgetEditorForm = ({
     e.preventDefault();
     setError(null);
 
-    if (!isValidRange || hasBlockedRemovals) {
+    if (!isValidRange || hasBlockedRemovals || hasOverlappingMonths) {
       return;
     }
 
@@ -255,6 +267,16 @@ const MonthlyBudgetEditorForm = ({
               </p>
             )}
 
+            {/* Overlap warning if expanded range hits another tracker's months */}
+            {isValidRange && overlapWarning && (
+              <p
+                role="alert"
+                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+              >
+                {overlapWarning}
+              </p>
+            )}
+
             {isValidRange && (
               <>
                 {months.length > 1 && (
@@ -331,7 +353,7 @@ const MonthlyBudgetEditorForm = ({
               </button>
               <button
                 type="submit"
-                disabled={hasBlockedRemovals}
+                disabled={hasBlockedRemovals || hasOverlappingMonths}
                 className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 Save Changes
