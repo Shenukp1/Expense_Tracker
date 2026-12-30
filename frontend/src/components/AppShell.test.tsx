@@ -3,13 +3,23 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
 import OverviewPage from "../pages/OverviewPage";
 import RecurringPage from "../pages/RecurringPage";
 import SavingsPage from "../pages/SavingsPage";
 import SettingsPage from "../pages/SettingsPage";
 import { AppShell } from "./AppShell";
+
+beforeAll(() => {
+  class ResizeObserverMock {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+
+  vi.stubGlobal("ResizeObserver", ResizeObserverMock);
+});
 
 const mockJsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -66,6 +76,37 @@ const mockFetchByUrl = (
           month: "2026-12",
           summary: { dueThisMonth: 0, carriedArrears: 0, paid: 0 },
           commitments: [],
+        }),
+      );
+    }
+    if (url.startsWith("/api/dashboard/cashflow")) {
+      return Promise.resolve(
+        mockJsonResponse({
+          month: "2026-12",
+          projectedIncome: 0,
+          recurringBillsTotal: 0,
+          recurringArrearsTotal: 0,
+          recurringSavingsTotal: 0,
+          freelySpendable: 0,
+          budgetBase: 0,
+          rolloverIn: 0,
+          effectiveBudget: 0,
+          actualExpenses: 0,
+          actualDeposits: 0,
+          remainingBudget: 0,
+          hasBudgetTracker: false,
+          totalSaved: 0,
+          savingsGoalsCount: 0,
+        }),
+      );
+    }
+    if (url.startsWith("/api/analytics/spending")) {
+      return Promise.resolve(
+        mockJsonResponse({
+          from: "2026-07",
+          to: "2026-12",
+          monthlyTrend: [],
+          categoryBreakdown: [],
         }),
       );
     }
@@ -173,7 +214,7 @@ describe("AppShell", () => {
       screen.getByRole("heading", { level: 1, name: "Settings." }),
     ).toBeInTheDocument();
     expect(screen.getByText("alex", { selector: "span.font-serif" })).toBeInTheDocument();
-    expect(screen.getByText("CAD")).toBeInTheDocument();
+    expect(screen.getByText("CAD", { selector: "span" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Overview" }),
     ).not.toHaveAttribute("aria-current");
