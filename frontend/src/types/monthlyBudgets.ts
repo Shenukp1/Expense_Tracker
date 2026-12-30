@@ -69,16 +69,12 @@ export const formatMonthKey = (monthKey: string): string => {
   });
 };
 
-// Uses UTC date parts so defaults stay consistent with server month boundaries.
-// Generates a sensible default YYYY-MM-DD date inside the given monthKey.
-export const getDefaultDateForMonth = (monthKey: string): string => {
-  const now = new Date();
-  const currentMonthKey = toMonthKey(now.getUTCFullYear(), now.getUTCMonth());
-  if (monthKey === currentMonthKey) {
-    const day = String(now.getUTCDate()).padStart(2, "0");
-    return `${monthKey}-${day}`;
-  }
-  return `${monthKey}-01`;
+// Uses local calendar date parts so the default matches the user's current day.
+export const getCurrentLocalDate = (now: Date = new Date()): string => {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 };
 
 // Generates all months from startKey to endKey (inclusive).

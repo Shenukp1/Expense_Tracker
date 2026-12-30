@@ -10,7 +10,7 @@ import {
   MonthlyBudgetTracker,
   TransactionType,
   formatMonthKey,
-  getDefaultDateForMonth,
+  getCurrentLocalDate,
 } from "../types/monthlyBudgets";
 import { formatCurrency } from "../utils/currency";
 
@@ -134,11 +134,7 @@ const AddTransactionForm = ({
   );
   const [targetMonthKey, setTargetMonthKey] = useState(initialMonthKey);
   const [occurredOn, setOccurredOn] = useState(
-    () =>
-      initialTransaction?.occurredOn ?? getDefaultDateForMonth(initialMonthKey),
-  );
-  const [hasEditedDate, setHasEditedDate] = useState(
-    Boolean(initialTransaction?.occurredOn),
+    () => initialTransaction?.occurredOn ?? getCurrentLocalDate(),
   );
   const [categoryId, setCategoryId] = useState(
     initialTransaction?.categoryId ?? "",
@@ -149,7 +145,6 @@ const AddTransactionForm = ({
 
   const isEditing = Boolean(initialTransaction);
 
-  // Auto-update the date when changing month/tracker only until the user edits it manually.
   const handleTrackerChange = (nextTrackerId: string) => {
     setActiveTrackerId(nextTrackerId);
     const nextTracker = trackers?.find((t) => t.id === nextTrackerId);
@@ -160,16 +155,6 @@ const AddTransactionForm = ({
         ? nextTracker.startMonthKey
         : (nextTracker.months[0]?.monthKey ?? nextTracker.startMonthKey);
       setTargetMonthKey(nextMonthKey);
-      if (!hasEditedDate) {
-        setOccurredOn(getDefaultDateForMonth(nextMonthKey));
-      }
-    }
-  };
-
-  const handleMonthChange = (nextMonthKey: string) => {
-    setTargetMonthKey(nextMonthKey);
-    if (!hasEditedDate) {
-      setOccurredOn(getDefaultDateForMonth(nextMonthKey));
     }
   };
 
@@ -201,7 +186,7 @@ const AddTransactionForm = ({
       return;
     }
 
-    const finalDate = occurredOn.trim() || getDefaultDateForMonth(targetMonthKey);
+    const finalDate = occurredOn.trim() || getCurrentLocalDate();
     const trimmedNotes = notes.trim();
 
     setIsSubmitting(true);
@@ -337,7 +322,7 @@ const AddTransactionForm = ({
               <select
                 id={monthId}
                 value={targetMonthKey}
-                onChange={(e) => handleMonthChange(e.target.value)}
+                onChange={(e) => setTargetMonthKey(e.target.value)}
                 className={fieldClasses}
               >
                 {activeMonths.map((m) => (
@@ -364,6 +349,46 @@ const AddTransactionForm = ({
                 onChange={(e) => setName(e.target.value)}
                 className={fieldClasses}
               />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={categorySelectId}
+                  className="block text-xs font-medium text-stone-muted"
+                >
+                  Category
+                </label>
+                <select
+                  id={categorySelectId}
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className={fieldClasses}
+                >
+                  <option value="">No category</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={dateId}
+                  className="block text-xs font-medium text-stone-muted"
+                >
+                  Date
+                </label>
+                <input
+                  id={dateId}
+                  type="date"
+                  value={occurredOn}
+                  onChange={(e) => setOccurredOn(e.target.value)}
+                  className={fieldClasses}
+                />
+              </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -419,48 +444,6 @@ const AddTransactionForm = ({
                 >
                   Deposit
                 </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={categorySelectId}
-                  className="block text-xs font-medium text-stone-muted"
-                >
-                  Category
-                </label>
-                <select
-                  id={categorySelectId}
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className={fieldClasses}
-                >
-                  <option value="">No category</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={dateId}
-                  className="block text-xs font-medium text-stone-muted"
-                >
-                  Date
-                </label>
-                <input
-                  id={dateId}
-                  type="date"
-                  value={occurredOn}
-                  onChange={(e) => {
-                    setHasEditedDate(true);
-                    setOccurredOn(e.target.value);
-                  }}
-                  className={fieldClasses}
-                />
               </div>
             </div>
 

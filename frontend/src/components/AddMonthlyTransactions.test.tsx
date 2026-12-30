@@ -5,7 +5,10 @@ import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
+import {
+  MonthlyBudgetTracker,
+  getCurrentLocalDate,
+} from "../types/monthlyBudgets";
 import { AddMonthlyTransactions } from "./AddMonthlyTransactions";
 import { AddTransactionModal } from "./AddTransactionModal";
 
@@ -390,14 +393,29 @@ describe("AddTransactionModal multi-tracker support", () => {
     const trackerSelect = screen.getByLabelText("Budget Tracker");
     const monthSelect = screen.getByLabelText("Month");
     const nameInput = screen.getByLabelText("Transaction Name");
+    const categorySelect = screen.getByLabelText("Category");
+    const dateInput = screen.getByLabelText("Date");
+    const amountInput = screen.getByLabelText("Amount ($)");
 
-    // Field order: Budget Tracker -> Month -> Transaction Name
+    // Field order: Budget Tracker -> Month -> Transaction Name -> Category -> Date -> Amount ($)
     expect(
       trackerSelect.compareDocumentPosition(monthSelect) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       monthSelect.compareDocumentPosition(nameInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      nameInput.compareDocumentPosition(categorySelect) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      categorySelect.compareDocumentPosition(dateInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      dateInput.compareDocumentPosition(amountInput) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
@@ -411,10 +429,13 @@ describe("AddTransactionModal multi-tracker support", () => {
       within(trackerSelect).getByRole("option", { name: "Mar 2027" }),
     ).toBeInTheDocument();
 
+    const today = getCurrentLocalDate();
     expect(monthSelect).toHaveValue("2026-12");
+    expect(dateInput).toHaveValue(today);
 
     await user.selectOptions(trackerSelect, "tracker-2");
     expect(monthSelect).toHaveValue("2027-03");
+    expect(dateInput).toHaveValue(today);
     expect(within(monthSelect).getAllByRole("option")).toHaveLength(1);
     expect(
       within(monthSelect).getByRole("option", { name: "Mar 2027" }),
@@ -433,7 +454,7 @@ describe("AddTransactionModal multi-tracker support", () => {
         targetMonthKey: "2027-03",
         targetMonthAllocationId: undefined,
         targetTrackerId: "tracker-2",
-        occurredOn: "2027-03-01",
+        occurredOn: today,
         categoryId: null,
         notes: null,
       },

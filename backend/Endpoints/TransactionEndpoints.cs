@@ -254,13 +254,11 @@ public static class TransactionEndpoints
             month = parsedMonth;
         }
 
-        // Default blank dates to the first of the target month (or today UTC if only allocation ID was sent).
+        // Default blank dates to today (UTC) so new transactions start on the current date.
         DateOnly occurredOn;
         if (string.IsNullOrWhiteSpace(request.OccurredOn))
         {
-            occurredOn = month is not null
-                ? new DateOnly(month.Year, month.Month, 1)
-                : DateOnly.FromDateTime(DateTime.UtcNow);
+            occurredOn = DateOnly.FromDateTime(DateTime.UtcNow);
         }
         else if (!TryParseDate(request.OccurredOn, out occurredOn))
         {
