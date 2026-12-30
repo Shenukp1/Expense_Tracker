@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
-# The purpose of this script is to run the test suite inside Docker
+# Run frontend and backend test suites inside Docker
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# IMPORTANT_NOTE(shenukp1) Dec 27, 2026:
+cleanup() {
+    trap - EXIT INT TERM
+    docker compose -f "$ROOT_DIR/docker-compose.test.yml" down -v --remove-orphans
+}
+trap cleanup EXIT INT TERM
+
 # `--target test` stops after the `test` stage instead of building Nginx.
 # `--no-cache-filter test` keeps `npm install` cached in the `deps` stage,
 # while still forcing `npm test` to actually run every time we call this script.
@@ -16,3 +21,9 @@ docker build \
     --no-cache-filter test \
     --progress=plain \
     "$ROOT_DIR/frontend"
+
+echo "Running backend integration tests in Docker..."
+docker compose -f "$ROOT_DIR/docker-compose.test.yml" up \
+    --build \
+    --abort-on-container-exit \
+    --exit-code-from backend-tests

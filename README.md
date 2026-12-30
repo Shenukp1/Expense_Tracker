@@ -38,23 +38,29 @@ cd bugdet_tracker
    ```bash
    ./runLocalDevelopment.sh
    ```
-   - Backend API: `http://localhost:8080/api/budget`
+   - Backend API health: `http://localhost:8080/api/health`
    - Frontend: `http://localhost:5173`
 
 #### Option 2: Production Deployment with Docker Compose
 
-1. Build and run both backend and frontend containers:
+1. Create `.env` from the template and set strong values for `POSTGRES_PASSWORD` and `INVITE_CODE`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Build and run PostgreSQL, backend, and frontend containers:
 
    ```bash
    docker compose up --build -d
    ```
 
-2. Access the applications:
+3. Access the applications:
 
    - Frontend (Nginx PWA): `http://localhost` (port 80)
-   - Backend API: `http://localhost/api/budget` (proxied through Nginx)
+   - Backend API health: `http://localhost/api/health` (proxied through Nginx)
 
-3. Stop the services:
+4. Stop the services:
 
    ```bash
    docker compose down
@@ -82,6 +88,14 @@ cd bugdet_tracker
 
 ```bash
 git add <file>
+```
+
+- **Local dev URL**: When using `./runLocalDevelopment.sh`, PostgreSQL runs in `.pgdata/`, `INVITE_CODE` defaults to `dev-invite`, and the backend health check is at `http://localhost:8080/api/health`.
+
+- **Reset a user password**: Run the admin command against the backend container (revokes all active sessions for that user):
+
+```bash
+docker compose exec backend dotnet backend.dll reset-password <username> <new-password>
 ```
 
 - **Port conflicts**: Ensure ports `80` (HTTP) and `8080` are not in use by other services before running `docker-compose up`.

@@ -1,4 +1,4 @@
-name: Frontend Tests
+name: Tests
 
 on:
   push:
@@ -14,5 +14,5 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Run frontend tests
+      - name: Run frontend and backend tests
         run: ./runTest.sh

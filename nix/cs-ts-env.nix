@@ -6,6 +6,7 @@
         nodejs_22
         typescript-language-server
         csharpier
+        postgresql
       ];
 
       DOTNET_CLI_TELEMETRY_OPTOUT = "1";
