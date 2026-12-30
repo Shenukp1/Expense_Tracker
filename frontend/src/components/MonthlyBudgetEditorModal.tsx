@@ -1,3 +1,6 @@
+// The purpose of this file is to render the modal for editing a budget tracker's
+// date range, monthly budgets, carry-over toggle, and guarded deletion.
+
 import { useId, useState } from "react";
 import type { CurrencyCode } from "../api/auth";
 import {
@@ -42,6 +45,7 @@ export const MonthlyBudgetEditorModal = ({
 }: MonthlyBudgetEditorModalProps) => {
   if (!isOpen || !tracker) return null;
 
+  // Key by tracker.id so switching cards remounts the form and clears stale draft state.
   return (
     <MonthlyBudgetEditorForm
       key={tracker.id}
@@ -180,6 +184,9 @@ const MonthlyBudgetEditorForm = ({
       });
       onClose();
     } catch (err) {
+      // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+      // Keep the modal open on 409 overlap or removal-guardrail errors so the user
+      // sees which month conflicted without losing their edited amounts.
       setError(
         err instanceof Error
           ? err.message
@@ -197,6 +204,7 @@ const MonthlyBudgetEditorForm = ({
       await onDelete(tracker.id);
       onClose();
     } catch (err) {
+      // Keep the modal open on delete 409 errors so the blocked-months message stays visible.
       setConfirmingDelete(false);
       setError(
         err instanceof Error

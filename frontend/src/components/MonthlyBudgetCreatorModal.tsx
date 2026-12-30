@@ -1,3 +1,6 @@
+// The purpose of this file is to render the modal for creating a new monthly
+// budget tracker and validating its date range and per-month budget amounts.
+
 import { useId, useState } from "react";
 import type { CurrencyCode } from "../api/auth";
 import {
@@ -114,6 +117,9 @@ export const MonthlyBudgetCreatorModal = ({
       });
       resetAndClose();
     } catch (err) {
+      // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+      // Keep the modal open on server errors (such as 409 month overlaps) so the
+      // user can adjust the range without losing the budgets they already typed.
       setError(
         err instanceof Error
           ? err.message

@@ -1,3 +1,6 @@
+// The purpose of this file is to search, create, update, and delete user
+// transactions in PostgreSQL with strict per-user ownership checks.
+
 using backend.Models;
 using Dapper;
 using Npgsql;
@@ -18,6 +21,9 @@ public sealed class TransactionRepository(NpgsqlDataSource dataSource)
         var parameters = new DynamicParameters();
         parameters.Add("UserId", userId);
 
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Escape \, %, and _ before wrapping the query in %...% for ILIKE so literal
+        // punctuation in user search text never acts as SQL wildcards.
         if (!string.IsNullOrWhiteSpace(filter.Query))
         {
             var escaped = EscapeLikePattern(filter.Query.Trim());
@@ -231,6 +237,10 @@ public sealed class TransactionRepository(NpgsqlDataSource dataSource)
         return affected > 0;
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Validate month_allocation_id and category_id against the session user_id on
+    // every write so users cannot attach transactions to another user's records.
+    // Missing and foreign IDs both return 404 to avoid leaking existence.
     private static async Task<Guid?> ResolveAllocationIdAsync(
         NpgsqlConnection conn,
         Guid userId,
@@ -341,6 +351,7 @@ public sealed class TransactionRepository(NpgsqlDataSource dataSource)
         return row?.ToDto();
     }
 
+    // Replace backslash first so we do not double-escape the backslashes added below.
     private static string EscapeLikePattern(string value) =>
         value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }

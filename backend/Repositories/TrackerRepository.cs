@@ -1,3 +1,6 @@
+// The purpose of this file is to persist monthly budget trackers and month
+// allocations in PostgreSQL and return them with computed rollover balances.
+
 using backend.Models;
 using backend.Services;
 using Dapper;
@@ -81,6 +84,10 @@ public sealed class TrackerRepository(NpgsqlDataSource dataSource)
 
             await tx.CommitAsync(ct);
         }
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Rely on Postgres 23505 (UNIQUE(user_id, year, month)) instead of a racy
+        // pre-check, then query colliding rows to return a friendly 409 naming the
+        // exact overlapping month(s).
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             await tx.RollbackAsync(ct);
@@ -105,6 +112,7 @@ public sealed class TrackerRepository(NpgsqlDataSource dataSource)
 
         try
         {
+            // Lock the tracker row so concurrent shrink/delete checks cannot race with new transactions.
             const string lockTrackerSql = """
                 SELECT id
                 FROM monthly_budget_trackers
@@ -278,6 +286,7 @@ public sealed class TrackerRepository(NpgsqlDataSource dataSource)
 
             await tx.CommitAsync(ct);
         }
+        // Same 23505 overlap guardrail when extending an existing tracker range.
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             await tx.RollbackAsync(ct);
@@ -308,6 +317,7 @@ public sealed class TrackerRepository(NpgsqlDataSource dataSource)
 
         try
         {
+            // Lock the tracker row so concurrent shrink/delete checks cannot race with new transactions.
             const string lockTrackerSql = """
                 SELECT id
                 FROM monthly_budget_trackers
@@ -393,6 +403,10 @@ public sealed class TrackerRepository(NpgsqlDataSource dataSource)
         }
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Postgres stores months as 1..12 so DB constraints and DATE formatting stay
+    // standard, while RolloverCalculator returns 0..11 in JSON to match existing
+    // frontend helpers and MONTH_NAMES indexing.
     private static async Task<IReadOnlyList<MonthlyBudgetTrackerDto>> LoadTrackersAsync(
         NpgsqlConnection conn,
         Guid userId,
@@ -501,6 +515,7 @@ public sealed class TrackerRepository(NpgsqlDataSource dataSource)
         CancellationToken ct
     )
     {
+        // Pack (year, month) as YYYYMM ints so Postgres can match them in one ANY() query.
         var keys = requestedMonths
             .Select(m => m.YearMonth.Year * 100 + m.YearMonth.Month)
             .ToArray();

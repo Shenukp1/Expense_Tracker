@@ -1,3 +1,6 @@
+// The purpose of this file is to render a summary card for one monthly budget
+// tracker showing its rollover badge, budget progress bar, and remaining balance.
+
 import type { CurrencyCode } from "../../api/auth";
 import {
   MonthlyBudgetTracker,
@@ -33,6 +36,7 @@ export const MonthlyBudgetTrackerCard = ({
   const hasRollover = startingRollover !== 0;
   const effectiveBudget = totalBaseBudget + startingRollover;
 
+  // Prefer backend-computed totals when present; fall back to summing transactions locally.
   let totalExpenses = 0;
   let totalDeposits = 0;
   for (const month of tracker.months) {
@@ -74,6 +78,7 @@ export const MonthlyBudgetTrackerCard = ({
       ? `+${formatCurrency(startingRollover, currencyCode)} rollover`
       : `${formatCurrency(startingRollover, currencyCode)} rollover`;
 
+  // Ignore Enter/Space bubbling from nested controls like the Edit button.
   const handleCardKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {

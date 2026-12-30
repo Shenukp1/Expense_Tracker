@@ -1,4 +1,4 @@
-// The purpose of this file is to render the Monthly Budgets page, either standalone or embedded inside AppShell.
+// The purpose of this file is to render the Monthly Budgets page (standalone or embedded inside AppShell) along with transaction search and edit modals.
 
 import { useState } from "react";
 import type { CurrencyCode } from "../api/auth";
@@ -81,6 +81,9 @@ const StartPage = ({
       ? "No active trackers yet"
       : `${trackers.length === 1 ? "1 active tracker" : `${trackers.length} active trackers`} · ${formatCurrency(totalBudgeted, currencyCode)} budgeted`;
 
+  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+  // Reload all trackers and bump searchRefreshKey after mutations so signed
+  // rollover across cards and the search results list stay synchronized.
   const syncTrackers = async () => {
     if (onRefreshTrackers) {
       await onRefreshTrackers();

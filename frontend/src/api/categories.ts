@@ -1,3 +1,6 @@
+// The purpose of this file is to provide typed API helpers for listing,
+// creating, renaming, and deleting a user's spending categories.
+
 import { apiFetch } from "./client";
 
 export interface CategoryDto {

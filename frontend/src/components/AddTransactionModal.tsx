@@ -1,3 +1,6 @@
+// The purpose of this file is to render the modal form for creating, editing,
+// moving across months/trackers, or deleting a transaction.
+
 import { useId, useState } from "react";
 import type { CurrencyCode } from "../api/auth";
 import type { CategoryDto } from "../api/categories";
@@ -63,6 +66,7 @@ export const AddTransactionModal = ({
 }: AddTransactionModalProps) => {
   if (!isOpen) return null;
 
+  // Key by transaction/month/tracker so switching contexts cleanly resets local form state.
   return (
     <AddTransactionForm
       key={`${initialTransaction?.id ?? "new"}-${defaultMonthKey}-${selectedTrackerId ?? ""}`}
@@ -145,6 +149,7 @@ const AddTransactionForm = ({
 
   const isEditing = Boolean(initialTransaction);
 
+  // Auto-update the date when changing month/tracker only until the user edits it manually.
   const handleTrackerChange = (nextTrackerId: string) => {
     setActiveTrackerId(nextTrackerId);
     const nextTracker = trackers?.find((t) => t.id === nextTrackerId);
@@ -218,6 +223,9 @@ const AddTransactionForm = ({
         initialTransaction?.id,
       );
     } catch (err) {
+      // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+      // Keep the modal open on API failures so the user sees the error message and
+      // can retry without re-entering the transaction details.
       setError(
         err instanceof Error ? err.message : "Failed to save transaction.",
       );

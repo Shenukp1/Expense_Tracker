@@ -1,4 +1,4 @@
-// The purpose of this file is to test AppShell auth redirects, offline banner updates, route navigation, and logout actions.
+// The purpose of this file is to test AppShell auth redirects, offline banner updates, dock navigation, and Settings logout actions.
 
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

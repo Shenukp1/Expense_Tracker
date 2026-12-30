@@ -1,3 +1,6 @@
+// The purpose of this file is to test StartPage tab switching, quick-add states,
+// live budget summaries, cross-tracker rollover, and search panel updates.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

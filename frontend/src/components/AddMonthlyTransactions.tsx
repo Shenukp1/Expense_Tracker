@@ -1,3 +1,6 @@
+// The purpose of this file is to display a tracker's per-month budget cards,
+// rollover breakdowns, and collapsible transaction lists with add/edit/delete flows.
+
 import { useState } from "react";
 import type { CurrencyCode } from "../api/auth";
 import type { CategoryDto } from "../api/categories";
@@ -64,6 +67,9 @@ export const AddMonthlyTransactions = ({
     payload: TransactionFormPayload,
     existingId?: string,
   ) => {
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // When backed by the API, delegate straight to onSaveTransaction (which reloads
+    // all trackers) instead of mutating local state so signed rollover stays accurate.
     if (onSaveTransaction) {
       await onSaveTransaction(payload, existingId);
       setExpandedMonths((prev) => ({
@@ -222,6 +228,7 @@ export const AddMonthlyTransactions = ({
         <div className="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto flex-1 pb-safe">
           {tracker.months.map((m) => {
             const monthLabel = formatMonthKey(m.monthKey);
+            // Prefer backend-computed totals when present; fall back to local sums for standalone tests.
             const expenses =
               typeof m.totalExpenses === "number"
                 ? m.totalExpenses

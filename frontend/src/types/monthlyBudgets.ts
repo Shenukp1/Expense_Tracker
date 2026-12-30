@@ -1,3 +1,6 @@
+// The purpose of this file is to define budget tracker types and pure
+// date-range helpers shared across modals, cards, and API calls.
+
 export const MONTH_NAMES = [
   "January",
   "February",
@@ -66,6 +69,7 @@ export const formatMonthKey = (monthKey: string): string => {
   });
 };
 
+// Uses UTC date parts so defaults stay consistent with server month boundaries.
 // Generates a sensible default YYYY-MM-DD date inside the given monthKey.
 export const getDefaultDateForMonth = (monthKey: string): string => {
   const now = new Date();

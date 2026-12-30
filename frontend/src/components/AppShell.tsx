@@ -1,4 +1,4 @@
-// The purpose of this file is to guard authenticated routes, track online status, and host the shared layout and bottom dock.
+// The purpose of this file is to guard authenticated routes, track online status, host the shared layout and bottom dock, and share loaded trackers and categories across routes.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -71,6 +71,9 @@ export const AppShell = () => {
 
   const userId = user?.id ?? null;
 
+  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+  // Reload the full tracker list after any mutation so backend-computed signed
+  // rollover stays synchronized across every tracker card and route.
   const refreshTrackers = useCallback(async () => {
     if (!userId) return;
     setTrackersError(null);
@@ -129,6 +132,7 @@ export const AppShell = () => {
     };
   }, [userId]);
 
+  // Track which user owns the cached state so switching accounts never flashes stale data.
   const visibleTrackers = useMemo(
     () => (userId && loadedUserId === userId ? trackers : []),
     [userId, loadedUserId, trackers],
@@ -201,6 +205,7 @@ export const AppShell = () => {
     ],
   );
 
+  // Wait for /api/auth/me before redirecting so refreshes do not bounce signed-in users to /login.
   if (isLoading) {
     return (
       <div

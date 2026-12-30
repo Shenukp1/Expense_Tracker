@@ -1,3 +1,6 @@
+// The purpose of this file is to test MonthlyBudgetEditorModal flows, including
+// range edits, removal guardrails, carry-over toggles, and delete error handling.
+
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
