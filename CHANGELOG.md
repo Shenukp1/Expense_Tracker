@@ -16,6 +16,14 @@ Rules for entries:
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
+### Added
+- Income streams CRUD API (`/api/income-streams`) with `?month=YYYY-MM` monthly projections across `weekly`, `biweekly`, `monthly`, `annual`, and `one_time` cadences.
+- Recurring commitments API (`/api/recurring`) with lazy `recurring_occurrences` materialization, `amount_due` snapshots, dynamic `unpaid`/`paid`/`skipped` arrears multipliers, archiving, and transactional optional `postToBudget` transaction posting.
+- Pure `CadenceCalculator` and `ArrearsCalculator` services with unit and PostgreSQL integration tests.
+- `RecurringPage` with month switcher, income stream manager, recurring commitment tracker, `2x`/`3x` arrears pills, expandable prior unpaid months, post-to-budget toggle, archive confirmation, and quick-add `?new=1` wiring.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

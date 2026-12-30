@@ -49,6 +49,8 @@ builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<CategoryRepository>();
 builder.Services.AddScoped<TrackerRepository>();
 builder.Services.AddScoped<TransactionRepository>();
+builder.Services.AddScoped<IncomeRepository>();
+builder.Services.AddScoped<RecurringRepository>();
 
 builder.Services.AddCors(options =>
 {
@@ -78,6 +80,8 @@ app.MapAuthEndpoints();
 app.MapCategoryEndpoints();
 app.MapTrackerEndpoints();
 app.MapTransactionEndpoints();
+app.MapIncomeEndpoints();
+app.MapRecurringEndpoints();
 
 app.Run();
 
