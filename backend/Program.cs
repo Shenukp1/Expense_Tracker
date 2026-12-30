@@ -51,6 +51,7 @@ builder.Services.AddScoped<TrackerRepository>();
 builder.Services.AddScoped<TransactionRepository>();
 builder.Services.AddScoped<IncomeRepository>();
 builder.Services.AddScoped<RecurringRepository>();
+builder.Services.AddScoped<SavingsRepository>();
 
 builder.Services.AddCors(options =>
 {
@@ -82,6 +83,7 @@ app.MapTrackerEndpoints();
 app.MapTransactionEndpoints();
 app.MapIncomeEndpoints();
 app.MapRecurringEndpoints();
+app.MapSavingsEndpoints();
 
 app.Run();
 
