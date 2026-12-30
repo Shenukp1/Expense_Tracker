@@ -26,6 +26,9 @@ cd bugdet_tracker
 
 ### Executing program
 
+It important to mention that the first two options are simply for development and local hosting. Thus, if you
+simply want to run the program, look at **option 3**.
+
 #### Option 1: Local Development with Nix
 
 1. Enter the dev shell:
