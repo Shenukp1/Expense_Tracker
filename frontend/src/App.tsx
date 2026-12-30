@@ -16,6 +16,10 @@ const BudgetsPage = () => {
   const {
     trackers,
     setTrackers,
+    categories,
+    isTrackersLoading,
+    trackersError,
+    refreshTrackers,
     isCreatorOpen,
     setIsCreatorOpen,
     isQuickTxOpen,
@@ -27,6 +31,10 @@ const BudgetsPage = () => {
       embedded
       trackers={trackers}
       onTrackersChange={setTrackers}
+      categories={categories}
+      isLoading={isTrackersLoading}
+      loadError={trackersError}
+      onRefreshTrackers={refreshTrackers}
       isCreatorOpen={isCreatorOpen}
       onCreatorOpenChange={setIsCreatorOpen}
       isQuickTxOpen={isQuickTxOpen}

@@ -1,9 +1,12 @@
 import { useState } from "react";
+import type { CurrencyCode } from "../api/auth";
+import type { CategoryDto } from "../api/categories";
 import {
   BudgetTransaction,
   MonthlyBudgetTracker,
   formatMonthKey,
 } from "../types/monthlyBudgets";
+import { formatCurrency } from "../utils/currency";
 import {
   AddTransactionModal,
   TransactionFormPayload,
@@ -12,17 +15,16 @@ import {
 export interface AddMonthlyTransactionsProps {
   isOpen: boolean;
   tracker: MonthlyBudgetTracker | null;
+  categories?: CategoryDto[];
+  currencyCode?: CurrencyCode;
   onClose: () => void;
   onUpdateTracker: (updatedTracker: MonthlyBudgetTracker) => void;
+  onSaveTransaction?: (
+    payload: TransactionFormPayload,
+    existingId?: string,
+  ) => Promise<void>;
+  onDeleteTransaction?: (existingId: string) => Promise<void>;
 }
-
-const formatCurrency = (amount: number): string =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
 
 interface ActiveModalState {
   defaultMonthKey: string;
@@ -32,8 +34,12 @@ interface ActiveModalState {
 export const AddMonthlyTransactions = ({
   isOpen,
   tracker,
+  categories = [],
+  currencyCode = "USD",
   onClose,
   onUpdateTracker,
+  onSaveTransaction,
+  onDeleteTransaction,
 }: AddMonthlyTransactionsProps) => {
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>(
     {},
@@ -54,28 +60,44 @@ export const AddMonthlyTransactions = ({
     }));
   };
 
-  // TODO(security): Validate transaction payloads server-side once persisted to backend API
-  const handleSubmitTransaction = (
+  const handleSubmitTransaction = async (
     payload: TransactionFormPayload,
     existingId?: string,
   ) => {
+    if (onSaveTransaction) {
+      await onSaveTransaction(payload, existingId);
+      setExpandedMonths((prev) => ({
+        ...prev,
+        [payload.targetMonthKey]: true,
+      }));
+      setActiveModal(null);
+      return;
+    }
+
     const sourceMonthKey =
       activeModal?.defaultMonthKey ?? payload.targetMonthKey;
+    const categoryName =
+      categories.find((c) => c.id === payload.categoryId)?.name ?? null;
 
     const updatedMonths = tracker.months.map((month) => {
+      const nextTx: BudgetTransaction = {
+        id: existingId ?? crypto.randomUUID(),
+        monthAllocationId: month.id,
+        monthKey: payload.targetMonthKey,
+        categoryId: payload.categoryId,
+        categoryName,
+        name: payload.name,
+        amount: payload.amount,
+        type: payload.type,
+        occurredOn: payload.occurredOn,
+        notes: payload.notes,
+      };
+
       if (!existingId) {
         if (month.monthKey === payload.targetMonthKey) {
           return {
             ...month,
-            transactions: [
-              ...month.transactions,
-              {
-                id: crypto.randomUUID(),
-                name: payload.name,
-                amount: payload.amount,
-                type: payload.type,
-              },
-            ],
+            transactions: [...month.transactions, nextTx],
           };
         }
         return month;
@@ -86,14 +108,7 @@ export const AddMonthlyTransactions = ({
           return {
             ...month,
             transactions: month.transactions.map((tx) =>
-              tx.id === existingId
-                ? {
-                    ...tx,
-                    name: payload.name,
-                    amount: payload.amount,
-                    type: payload.type,
-                  }
-                : tx,
+              tx.id === existingId ? nextTx : tx,
             ),
           };
         }
@@ -110,15 +125,7 @@ export const AddMonthlyTransactions = ({
       if (month.monthKey === payload.targetMonthKey) {
         return {
           ...month,
-          transactions: [
-            ...month.transactions,
-            {
-              id: existingId,
-              name: payload.name,
-              amount: payload.amount,
-              type: payload.type,
-            },
-          ],
+          transactions: [...month.transactions, nextTx],
         };
       }
 
@@ -138,10 +145,16 @@ export const AddMonthlyTransactions = ({
     setActiveModal(null);
   };
 
-  const handleDeleteTransaction = (
+  const handleDeleteTransaction = async (
     existingId: string,
     sourceMonthKey: string,
   ) => {
+    if (onDeleteTransaction) {
+      await onDeleteTransaction(existingId);
+      setActiveModal(null);
+      return;
+    }
+
     const updatedMonths = tracker.months.map((month) => {
       if (month.monthKey !== sourceMonthKey) return month;
       return {
@@ -209,23 +222,41 @@ export const AddMonthlyTransactions = ({
         <div className="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto flex-1 pb-safe">
           {tracker.months.map((m) => {
             const monthLabel = formatMonthKey(m.monthKey);
-            const expenses = m.transactions
-              .filter((tx) => tx.type === "expense")
-              .reduce((sum, tx) => sum + tx.amount, 0);
-            const deposits = m.transactions
-              .filter((tx) => tx.type === "deposit")
-              .reduce((sum, tx) => sum + tx.amount, 0);
+            const expenses =
+              typeof m.totalExpenses === "number"
+                ? m.totalExpenses
+                : m.transactions
+                    .filter((tx) => tx.type === "expense")
+                    .reduce((sum, tx) => sum + tx.amount, 0);
+            const deposits =
+              typeof m.totalDeposits === "number"
+                ? m.totalDeposits
+                : m.transactions
+                    .filter((tx) => tx.type === "deposit")
+                    .reduce((sum, tx) => sum + tx.amount, 0);
 
+            const rolloverIn = m.rolloverIn ?? 0;
+            const hasRollover = rolloverIn !== 0;
+            const effectiveBudget =
+              typeof m.effectiveBudget === "number"
+                ? m.effectiveBudget
+                : m.budget + rolloverIn;
             const netUsed = Math.max(0, expenses - deposits);
-            const remaining = m.budget - expenses + deposits;
+            const remaining =
+              typeof m.endingBalance === "number"
+                ? m.endingBalance
+                : effectiveBudget - expenses + deposits;
+            const isOverBudget = remaining < 0;
             const percentRemaining =
-              m.budget > 0
+              effectiveBudget > 0
                 ? Math.max(
                     0,
-                    Math.min(100, Math.round((remaining / m.budget) * 100)),
+                    Math.min(
+                      100,
+                      Math.round((remaining / effectiveBudget) * 100),
+                    ),
                   )
                 : 0;
-            const isOverBudget = expenses - deposits > m.budget;
             const isExpanded = Boolean(expandedMonths[m.monthKey]);
 
             return (
@@ -235,16 +266,40 @@ export const AddMonthlyTransactions = ({
               >
                 {/* Card Header */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-col gap-0.5 min-w-0">
+                  <div className="flex flex-col gap-1 min-w-0">
                     <h4 className="font-serif text-lg text-ink leading-tight">
                       {monthLabel}
                     </h4>
-                    <p className="text-xs text-stone-muted">
-                      Budget{" "}
-                      <span className="font-serif text-sm text-ink">
-                        {formatCurrency(m.budget)}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-muted">
+                      <span>
+                        Budget{" "}
+                        <span className="font-serif text-sm text-ink">
+                          {formatCurrency(m.budget, currencyCode)}
+                        </span>
                       </span>
-                    </p>
+                      {hasRollover && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={
+                              rolloverIn > 0
+                                ? "text-olive font-medium"
+                                : "text-terracotta font-medium"
+                            }
+                          >
+                            {rolloverIn > 0 ? "+" : ""}
+                            {formatCurrency(rolloverIn, currencyCode)} rollover
+                          </span>
+                          <span aria-hidden="true">→</span>
+                          <span>
+                            Effective{" "}
+                            <span className="font-serif text-sm text-ink">
+                              {formatCurrency(effectiveBudget, currencyCode)}
+                            </span>
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -284,14 +339,14 @@ export const AddMonthlyTransactions = ({
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-stone-muted">
-                      {formatCurrency(netUsed)} used
+                      {formatCurrency(netUsed, currencyCode)} used
                     </span>
                     <span
                       className={`font-medium ${
                         isOverBudget ? "text-terracotta" : "text-stone-muted"
                       }`}
                     >
-                      {formatCurrency(remaining)} remaining
+                      {formatCurrency(remaining, currencyCode)} remaining
                     </span>
                   </div>
                 </div>
@@ -332,15 +387,36 @@ export const AddMonthlyTransactions = ({
                                 }
                                 className="w-full min-h-12 px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-ivory transition-colors cursor-pointer"
                               >
-                                <span className="flex items-center gap-2.5 min-w-0">
+                                <span className="flex items-start gap-2.5 min-w-0">
                                   <span
                                     aria-hidden="true"
-                                    className={`w-2 h-2 rounded-full shrink-0 ${
+                                    className={`w-2 h-2 rounded-full shrink-0 translate-y-1.5 ${
                                       isDeposit ? "bg-olive" : "bg-terracotta"
                                     }`}
                                   />
-                                  <span className="text-sm font-medium text-ink truncate">
-                                    {tx.name}
+                                  <span className="flex flex-col gap-0.5 min-w-0">
+                                    <span className="text-sm font-medium text-ink truncate">
+                                      {tx.name}
+                                    </span>
+                                    {(tx.occurredOn ||
+                                      tx.categoryName ||
+                                      tx.notes) && (
+                                      <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-muted">
+                                        {tx.occurredOn && (
+                                          <span>{tx.occurredOn}</span>
+                                        )}
+                                        {tx.categoryName && (
+                                          <span className="rounded-full bg-cream-subtle border border-sand px-2 py-0.5 text-ink-soft">
+                                            {tx.categoryName}
+                                          </span>
+                                        )}
+                                        {tx.notes && (
+                                          <span className="truncate max-w-48">
+                                            {tx.notes}
+                                          </span>
+                                        )}
+                                      </span>
+                                    )}
                                   </span>
                                 </span>
                                 <span className="flex items-center gap-2 shrink-0">
@@ -352,8 +428,8 @@ export const AddMonthlyTransactions = ({
                                     }`}
                                   >
                                     {isDeposit
-                                      ? `+${formatCurrency(tx.amount)}`
-                                      : `-${formatCurrency(tx.amount)}`}
+                                      ? `+${formatCurrency(tx.amount, currencyCode)}`
+                                      : `-${formatCurrency(tx.amount, currencyCode)}`}
                                   </span>
                                   <span
                                     aria-hidden="true"
@@ -381,6 +457,8 @@ export const AddMonthlyTransactions = ({
         months={tracker.months}
         defaultMonthKey={activeModal?.defaultMonthKey ?? tracker.startMonthKey}
         initialTransaction={activeModal?.initialTransaction ?? null}
+        categories={categories}
+        currencyCode={currencyCode}
         onClose={() => setActiveModal(null)}
         onSubmit={handleSubmitTransaction}
         onDelete={handleDeleteTransaction}

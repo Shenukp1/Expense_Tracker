@@ -258,4 +258,89 @@ describe("MonthlyBudgetTrackerCard", () => {
     await user.keyboard(" ");
     expect(onAddTransactions).toHaveBeenCalledTimes(3);
   });
+
+  it("displays positive and negative rollover badges, effective budget, and CAD currency", () => {
+    const surplusTracker: MonthlyBudgetTracker = {
+      id: "tracker-surplus",
+      startMonthKey: "2026-08",
+      endMonthKey: "2026-08",
+      carryOverFromPrevious: true,
+      months: [
+        {
+          monthKey: "2026-08",
+          year: 2026,
+          month: 7,
+          budget: 1000,
+          rolloverIn: 250,
+          effectiveBudget: 1250,
+          totalExpenses: 200,
+          totalDeposits: 0,
+          endingBalance: 1050,
+          transactions: [],
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <MonthlyBudgetTrackerCard
+        tracker={surplusTracker}
+        currencyCode="CAD"
+        onEdit={vi.fn()}
+        onAddTransactions={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("CA$1,250")).toBeInTheDocument();
+    expect(screen.getByText("effective budget")).toBeInTheDocument();
+    expect(screen.getByText("+CA$250 rollover")).toHaveClass("text-olive");
+    expect(screen.getByText("CA$1,000 base")).toBeInTheDocument();
+    expect(screen.getByText("CA$1,050 left")).toBeInTheDocument();
+    expect(screen.getByText("84%")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Overall budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "84");
+
+    const deficitTracker: MonthlyBudgetTracker = {
+      id: "tracker-deficit",
+      startMonthKey: "2026-09",
+      endMonthKey: "2026-09",
+      carryOverFromPrevious: true,
+      months: [
+        {
+          monthKey: "2026-09",
+          year: 2026,
+          month: 8,
+          budget: 800,
+          rolloverIn: -300,
+          effectiveBudget: 500,
+          totalExpenses: 600,
+          totalDeposits: 0,
+          endingBalance: -100,
+          transactions: [],
+        },
+      ],
+    };
+
+    rerender(
+      <MonthlyBudgetTrackerCard
+        tracker={deficitTracker}
+        currencyCode="USD"
+        onEdit={vi.fn()}
+        onAddTransactions={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("$500")).toBeInTheDocument();
+    expect(screen.getByText("-$300 rollover")).toHaveClass("text-terracotta");
+    expect(screen.getByText("$800 base")).toBeInTheDocument();
+    expect(screen.getByText("-$100 left").parentElement).toHaveClass(
+      "text-terracotta",
+    );
+    expect(screen.getByText("0%")).toBeInTheDocument();
+    const deficitBar = screen.getByRole("progressbar", {
+      name: "Overall budget remaining",
+    });
+    expect(deficitBar).toHaveAttribute("aria-valuenow", "0");
+    expect(deficitBar.parentElement?.className).toContain("bg-terracotta-soft");
+  });
 });

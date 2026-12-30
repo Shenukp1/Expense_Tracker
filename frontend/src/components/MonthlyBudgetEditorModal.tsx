@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import type { CurrencyCode } from "../api/auth";
 import {
   MONTH_NAMES,
   MonthAllocation,
@@ -10,13 +11,16 @@ import {
   getRemovedMonthsWithTransactions,
   toMonthKey,
 } from "../types/monthlyBudgets";
+import { formatCurrency } from "../utils/currency";
 
 export interface MonthlyBudgetEditorModalProps {
   isOpen: boolean;
   tracker: MonthlyBudgetTracker | null;
   existingTrackers?: MonthlyBudgetTracker[];
+  currencyCode?: CurrencyCode;
   onClose: () => void;
-  onSave: (updatedTracker: MonthlyBudgetTracker) => void;
+  onSave: (updatedTracker: MonthlyBudgetTracker) => Promise<void> | void;
+  onDelete?: (trackerId: string) => Promise<void> | void;
 }
 
 const parseMonthKey = (monthKey: string): { year: number; month: number } => {
@@ -31,8 +35,10 @@ export const MonthlyBudgetEditorModal = ({
   isOpen,
   tracker,
   existingTrackers = [],
+  currencyCode = "USD",
   onClose,
   onSave,
+  onDelete,
 }: MonthlyBudgetEditorModalProps) => {
   if (!isOpen || !tracker) return null;
 
@@ -41,8 +47,10 @@ export const MonthlyBudgetEditorModal = ({
       key={tracker.id}
       tracker={tracker}
       existingTrackers={existingTrackers}
+      currencyCode={currencyCode}
       onClose={onClose}
       onSave={onSave}
+      onDelete={onDelete}
     />
   );
 };
@@ -50,15 +58,19 @@ export const MonthlyBudgetEditorModal = ({
 interface MonthlyBudgetEditorFormProps {
   tracker: MonthlyBudgetTracker;
   existingTrackers: MonthlyBudgetTracker[];
+  currencyCode: CurrencyCode;
   onClose: () => void;
-  onSave: (updatedTracker: MonthlyBudgetTracker) => void;
+  onSave: (updatedTracker: MonthlyBudgetTracker) => Promise<void> | void;
+  onDelete?: (trackerId: string) => Promise<void> | void;
 }
 
 const MonthlyBudgetEditorForm = ({
   tracker,
   existingTrackers,
+  currencyCode,
   onClose,
   onSave,
+  onDelete,
 }: MonthlyBudgetEditorFormProps) => {
   const currentYear = new Date().getUTCFullYear();
 
@@ -81,6 +93,11 @@ const MonthlyBudgetEditorForm = ({
       ),
   );
   const [copyFirstToAll, setCopyFirstToAll] = useState(false);
+  const [carryOverFromPrevious, setCarryOverFromPrevious] = useState(
+    tracker.carryOverFromPrevious ?? true,
+  );
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const trackerStartYear = parseMonthKey(tracker.startMonthKey).year;
@@ -120,8 +137,9 @@ const MonthlyBudgetEditorForm = ({
   const firstMonthBudget =
     months.length > 0 ? (budgetsByMonth[months[0].monthKey] ?? "") : "";
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
     if (!isValidRange || hasBlockedRemovals || hasOverlappingMonths) {
@@ -139,7 +157,7 @@ const MonthlyBudgetEditorForm = ({
 
       if (!trimmed || !Number.isFinite(parsed) || parsed <= 0) {
         setError(
-          `Enter a valid budget greater than $0 for ${formatMonthKey(m.monthKey)}.`,
+          `Enter a valid budget greater than ${formatCurrency(0, currencyCode)} for ${formatMonthKey(m.monthKey)}.`,
         );
         return;
       }
@@ -151,15 +169,42 @@ const MonthlyBudgetEditorForm = ({
       });
     }
 
-    // TODO(security): Validate budget payloads server-side once persisted to backend API
-    onSave({
-      ...tracker,
-      startMonthKey: startKey,
-      endMonthKey: endKey,
-      months: updatedMonths,
-    });
+    setIsSubmitting(true);
+    try {
+      await onSave({
+        ...tracker,
+        startMonthKey: startKey,
+        endMonthKey: endKey,
+        carryOverFromPrevious,
+        months: updatedMonths,
+      });
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to save budget tracker changes.",
+      );
+      setIsSubmitting(false);
+    }
+  };
 
-    onClose();
+  const handleConfirmDelete = async () => {
+    if (!onDelete || isSubmitting) return;
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await onDelete(tracker.id);
+      onClose();
+    } catch (err) {
+      setConfirmingDelete(false);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to delete budget tracker.",
+      );
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -178,8 +223,9 @@ const MonthlyBudgetEditorForm = ({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             aria-label="Close modal"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
           >
             <svg
               className="w-5 h-5"
@@ -279,17 +325,31 @@ const MonthlyBudgetEditorForm = ({
 
             {isValidRange && (
               <>
-                {months.length > 1 && (
+                <div className="flex flex-col gap-2">
                   <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
                     <input
                       type="checkbox"
-                      checked={copyFirstToAll}
-                      onChange={(e) => setCopyFirstToAll(e.target.checked)}
+                      checked={carryOverFromPrevious}
+                      onChange={(e) =>
+                        setCarryOverFromPrevious(e.target.checked)
+                      }
                       className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
                     />
-                    Copy first month&apos;s budget to all months
+                    Carry over balance from previous budget
                   </label>
-                )}
+
+                  {months.length > 1 && (
+                    <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={copyFirstToAll}
+                        onChange={(e) => setCopyFirstToAll(e.target.checked)}
+                        className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
+                      />
+                      Copy first month&apos;s budget to all months
+                    </label>
+                  )}
+                </div>
 
                 {/* Month Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -321,8 +381,8 @@ const MonthlyBudgetEditorForm = ({
                           inputMode="decimal"
                           min="0.01"
                           step="0.01"
-                          placeholder="Budget ($)"
-                          disabled={isLocked}
+                          placeholder={`Budget (${currencyCode})`}
+                          disabled={isLocked || isSubmitting}
                           value={value}
                           aria-label={`Budget for ${formatMonthKey(m.monthKey)}`}
                           onChange={(e) =>
@@ -339,25 +399,76 @@ const MonthlyBudgetEditorForm = ({
                 </div>
               </>
             )}
+
+            {onDelete && confirmingDelete && (
+              <div
+                role="region"
+                aria-label="Confirm delete tracker"
+                className="p-3.5 rounded-xl bg-terracotta-soft border border-terracotta-border flex flex-col gap-3"
+              >
+                <p className="text-xs sm:text-sm text-terracotta">
+                  Delete this budget tracker? Trackers with existing
+                  transactions cannot be deleted.
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => setConfirmingDelete(false)}
+                    className="min-h-10 px-4 py-1.5 rounded-full text-xs font-medium text-ink-soft bg-ivory border border-sand hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Keep Tracker
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleConfirmDelete}
+                    className="min-h-10 px-4 py-1.5 rounded-full text-xs font-medium text-ivory bg-terracotta hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                  >
+                    {isSubmitting ? "Deleting…" : "Confirm Delete"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Sticky Footer Actions */}
           {isValidRange && (
-            <div className="px-5 pt-4 pb-safe border-t border-sand bg-ivory flex items-center justify-end gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={hasBlockedRemovals || hasOverlappingMonths}
-                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                Save Changes
-              </button>
+            <div className="px-5 pt-4 pb-safe border-t border-sand bg-ivory flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div>
+                {onDelete && !confirmingDelete && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setError(null);
+                      setConfirmingDelete(true);
+                    }}
+                    className="min-h-11 px-4 py-2.5 rounded-full text-sm font-medium text-terracotta hover:bg-terracotta-soft transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Delete Tracker
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={isSubmitting}
+                  className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    hasBlockedRemovals || hasOverlappingMonths || isSubmitting
+                  }
+                  className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  {isSubmitting ? "Saving…" : "Save Changes"}
+                </button>
+              </div>
             </div>
           )}
         </form>

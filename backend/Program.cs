@@ -47,6 +47,8 @@ builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddScoped<UserRepository>();
 builder.Services.AddScoped<CategoryRepository>();
+builder.Services.AddScoped<TrackerRepository>();
+builder.Services.AddScoped<TransactionRepository>();
 
 builder.Services.AddCors(options =>
 {
@@ -74,6 +76,8 @@ app.UseMiddleware<SessionAuthMiddleware>();
 
 app.MapAuthEndpoints();
 app.MapCategoryEndpoints();
+app.MapTrackerEndpoints();
+app.MapTransactionEndpoints();
 
 app.Run();
 
