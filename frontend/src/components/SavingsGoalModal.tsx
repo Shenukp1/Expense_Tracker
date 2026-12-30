@@ -1,3 +1,5 @@
+// The purpose of this file is to render the modal form for creating, editing, and archiving a savings goal.
+
 import { FormEvent, useEffect, useId, useState } from "react";
 import { ApiError } from "../api/client";
 import { createSavingsGoal, updateSavingsGoal } from "../api/savings";
@@ -64,6 +66,7 @@ export const SavingsGoalModal = ({
       return;
     }
 
+    // Guard against float noise while still rejecting more than 2 decimal places.
     const roundedAmount = Math.round(parsedAmount * 100) / 100;
     if (Math.abs(parsedAmount - roundedAmount) > 1e-6) {
       setError("Target amount can have at most 2 decimal places.");

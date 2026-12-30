@@ -1,3 +1,5 @@
+// The purpose of this file is to wrap the backend HTTP endpoints for savings goals and contributions.
+
 import { apiFetch } from "./client";
 import type {
   CreateSavingsContributionPayload,

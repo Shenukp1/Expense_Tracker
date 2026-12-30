@@ -1,3 +1,5 @@
+// The purpose of this file is to render the modal form for logging a manual deposit or withdrawal on a savings goal.
+
 import { FormEvent, useEffect, useId, useState } from "react";
 import { ApiError } from "../api/client";
 import { createSavingsContribution } from "../api/savings";
@@ -15,6 +17,7 @@ interface SavingsContributionModalProps {
   onSaved: (goalId: string, contribution: SavingsContribution) => void;
 }
 
+// Use local calendar date so the date input defaults to the user's "today".
 const getTodayIso = (): string => {
   const now = new Date();
   const year = now.getFullYear();
@@ -23,6 +26,9 @@ const getTodayIso = (): string => {
   return `${year}-${month}-${day}`;
 };
 
+// IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+// This modal only logs manual entries (recurringOccurrenceId = null).
+// Auto-logged deposits are created and removed from Recurring when a linked occurrence changes status.
 export const SavingsContributionModal = ({
   isOpen,
   goal,
@@ -65,6 +71,7 @@ export const SavingsContributionModal = ({
       return;
     }
 
+    // Guard against float noise while still rejecting more than 2 decimal places.
     const roundedAmount = Math.round(parsedAmount * 100) / 100;
     if (Math.abs(parsedAmount - roundedAmount) > 1e-6) {
       setError("Amount can have at most 2 decimal places.");

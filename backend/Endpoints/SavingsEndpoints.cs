@@ -1,3 +1,5 @@
+// The purpose of this file is to register and validate the HTTP API routes for savings goals and contributions.
+
 using System.Globalization;
 using backend.Middleware;
 using backend.Models;
@@ -194,6 +196,7 @@ public static class SavingsEndpoints
                     return result switch
                     {
                         DeleteContributionResult.Deleted => Results.NoContent(),
+                        // Return 409 for auto-logged entries so users revert them from Recurring instead.
                         DeleteContributionResult.AutoLogged => Results.Conflict(
                             new ErrorResponse(
                                 "Auto-logged contributions from recurring payments must be managed from Recurring."

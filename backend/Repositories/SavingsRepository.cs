@@ -1,3 +1,5 @@
+// The purpose of this file is to handle Postgres reads and writes for savings goals and contributions.
+
 using System.Globalization;
 using backend.Models;
 using Dapper;
@@ -33,6 +35,9 @@ public sealed class SavingsRepository(NpgsqlDataSource dataSource)
         public string Name { get; set; } = string.Empty;
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // current_saved is summed from savings_contributions (deposit - withdrawal) on read
+    // instead of stored as a mutable column so manual edits and recurring auto-syncs can never drift.
     public async Task<IReadOnlyList<SavingsGoalDto>> ListAsync(
         Guid userId,
         CancellationToken ct = default
@@ -290,6 +295,9 @@ public sealed class SavingsRepository(NpgsqlDataSource dataSource)
         );
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Only manual entries (recurring_occurrence_id IS NULL) can be deleted here.
+    // Auto-logged rows return AutoLogged (HTTP 409) so recurring occurrence status stays the source of truth.
     public async Task<DeleteContributionResult> DeleteContributionAsync(
         Guid userId,
         Guid goalId,
@@ -354,6 +362,9 @@ public sealed class SavingsRepository(NpgsqlDataSource dataSource)
         return affected > 0 ? DeleteContributionResult.Deleted : DeleteContributionResult.NotFound;
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Runs on the caller's open connection and transaction so updating recurring_occurrences.status
+    // and syncing savings_contributions commit or roll back together. ON CONFLICT keeps repeat "paid" calls idempotent.
     public async Task<SavingsContributionDto?> UpsertOccurrenceContributionAsync(
         NpgsqlConnection conn,
         NpgsqlTransaction tx,
@@ -424,6 +435,7 @@ public sealed class SavingsRepository(NpgsqlDataSource dataSource)
         );
     }
 
+    // Shares the caller's transaction so reverting an occurrence from "paid" removes the auto-logged row atomically.
     public async Task<bool> DeleteOccurrenceContributionAsync(
         NpgsqlConnection conn,
         NpgsqlTransaction tx,
@@ -526,6 +538,7 @@ public sealed class SavingsRepository(NpgsqlDataSource dataSource)
         IReadOnlyList<SavingsContributionDto> contributions
     )
     {
+        // Clamp to 0..100 so over-funding caps at 100% and net withdrawals floor at 0%.
         var percent =
             row.TargetAmount <= 0
                 ? 0m

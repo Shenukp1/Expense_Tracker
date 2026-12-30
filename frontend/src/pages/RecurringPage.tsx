@@ -210,7 +210,8 @@ export const RecurringPage = () => {
           setSavingsGoals(list);
         }
       } catch {
-        // Savings goals are optional for recurring commitments.
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Linking a savings goal is optional, so a failed goals fetch shouldn't block recurring commitments.
       }
     };
     void loadCategories();

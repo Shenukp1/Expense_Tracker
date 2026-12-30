@@ -1,3 +1,5 @@
+// The purpose of this file is to test creating goals, logging deposits/withdrawals, archive toggling, and manual-only entry deletion on SavingsPage.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

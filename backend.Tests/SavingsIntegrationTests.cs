@@ -1,3 +1,5 @@
+// The purpose of this file is to integration-test savings goal CRUD, contribution math, recurring auto-sync, and per-user isolation against Postgres.
+
 using System.Net;
 using System.Net.Http.Json;
 using backend.Models;

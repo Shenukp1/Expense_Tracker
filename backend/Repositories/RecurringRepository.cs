@@ -543,6 +543,9 @@ public sealed class RecurringRepository(
                 )
             );
 
+            // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+            // Auto-sync runs inside the same DB transaction as updating recurring_occurrences.status
+            // so a paid occurrence and its savings contribution can never end up out of sync if either write fails.
             if (
                 string.Equals(row.CommitmentType, "savings", StringComparison.Ordinal)
                 && row.SavingsGoalId.HasValue
@@ -614,6 +617,7 @@ public sealed class RecurringRepository(
                 );
             }
 
+            // Clean up any auto-logged deposit inside the same transaction when leaving "paid".
             await savingsRepository.DeleteOccurrenceContributionAsync(
                 conn,
                 tx,

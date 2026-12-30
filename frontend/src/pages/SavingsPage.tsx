@@ -1,3 +1,5 @@
+// The purpose of this file is to render the Savings page for managing goals, progress, archived goals, and contribution history.
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import {
@@ -23,6 +25,7 @@ const formatIsoDate = (isoDate: string): string => {
   ) {
     return isoDate;
   }
+  // Format in UTC so YYYY-MM-DD strings never shift back a day in western time zones.
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
@@ -359,6 +362,9 @@ export const SavingsPage = () => {
               <ul className="flex flex-col gap-2">
                 {goal.contributions.map((entry) => {
                   const isDeposit = entry.type === "deposit";
+                  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+                  // Hide delete on auto-logged rows so recurring payment status stays the source of truth
+                  // (the backend also rejects deleting them with HTTP 409).
                   const isAutoLogged = entry.recurringOccurrenceId !== null;
                   const isConfirmingEntryDelete =
                     confirmDeleteContributionId === entry.id;

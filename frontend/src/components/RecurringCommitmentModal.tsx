@@ -57,6 +57,9 @@ export const RecurringCommitmentModal = ({
   );
   const [isActive, setIsActive] = useState(initialCommitment?.isActive ?? true);
 
+  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+  // Goal linking is optional and only applies to "savings" commitments; archived goals stay hidden
+  // unless this commitment is already linked to one so existing edits don't silently clear the link.
   const selectableGoals = savingsGoals.filter(
     (goal) =>
       !goal.isArchived || goal.id === initialCommitment?.savingsGoalId,

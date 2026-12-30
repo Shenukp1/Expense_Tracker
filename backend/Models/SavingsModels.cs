@@ -1,9 +1,13 @@
+// The purpose of this file is to define the DTOs and request payloads for savings goals and contributions.
+
 namespace backend.Models;
 
 public sealed class SavingsContributionDto
 {
     public Guid Id { get; set; }
     public Guid SavingsGoalId { get; set; }
+
+    // Non-null when auto-logged from a paid recurring savings occurrence.
     public Guid? RecurringOccurrenceId { get; set; }
     public decimal Amount { get; set; }
     public string Type { get; set; } = "deposit";
@@ -20,6 +24,8 @@ public sealed class SavingsGoalDto
     public string? TargetDate { get; set; }
     public string? Notes { get; set; }
     public bool IsArchived { get; set; }
+
+    // Derived from deposits minus withdrawals; never stored as a column.
     public decimal CurrentSaved { get; set; }
     public decimal PercentComplete { get; set; }
     public int LinkedRecurringCount { get; set; }
@@ -41,6 +47,7 @@ public sealed record UpdateSavingsGoalRequest(
     decimal? TargetAmount,
     string? TargetDate,
     string? Notes,
+    // Nullable so omitting isArchived on PUT keeps the goal's existing archive state.
     bool? IsArchived
 );
 

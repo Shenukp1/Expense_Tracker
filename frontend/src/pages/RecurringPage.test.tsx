@@ -1,5 +1,5 @@
 // The purpose of this file is to test RecurringPage month switching, income CRUD,
-// arrears settling, postToBudget 409 handling, archiving, and ?new=1 modal open.
+// arrears settling, postToBudget 409 handling, archiving, optional savings goal linking, and ?new=1 modal open.
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
