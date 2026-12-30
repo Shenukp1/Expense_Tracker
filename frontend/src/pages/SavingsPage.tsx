@@ -1,3 +1,5 @@
+// The purpose of this file is to render the placeholder Savings page until Phase 4 is implemented.
+
 export const SavingsPage = () => {
   return (
     <div className="flex flex-col gap-6">

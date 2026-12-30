@@ -1,3 +1,5 @@
+// The purpose of this file is to configure client-side routes, auth provider state, and the protected AppShell layout.
+
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell, useAppShell } from "./components/AppShell";
 import { AuthProvider, useAuth } from "./context/AuthContext";

@@ -1,3 +1,5 @@
+// The purpose of this file is to render the 4-tab navigation dock and floating quick-add menu.
+
 import { useEffect, useState } from "react";
 
 export type BottomDockTab = "overview" | "budgets" | "recurring" | "savings";

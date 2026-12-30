@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run frontend and backend test suites inside isolated, reproducible Docker containers
-# with no host bind mounts.
+# The purpose of this script is to run frontend and backend test suites inside
+# isolated, reproducible Docker containers with no host bind mounts.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

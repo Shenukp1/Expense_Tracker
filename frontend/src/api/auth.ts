@@ -1,3 +1,5 @@
+// The purpose of this file is to define typed API helpers and DTOs for auth and account settings.
+
 import { apiFetch } from "./client";
 
 export type CurrencyCode = "USD" | "CAD";

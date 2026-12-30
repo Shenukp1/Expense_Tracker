@@ -1,3 +1,5 @@
+// The purpose of this file is to wire up migrations, auth middleware, API routes, and the reset-password CLI command.
+
 using backend.Data;
 using backend.Endpoints;
 using backend.Middleware;
@@ -10,6 +12,7 @@ var rawDatabaseUrl =
     Environment.GetEnvironmentVariable("DATABASE_URL")
     ?? Environment.GetEnvironmentVariable("ConnectionStrings__Default");
 
+// Short-circuit into the admin password-reset CLI before building the web host.
 if (args.Length > 0 && string.Equals(args[0], "reset-password", StringComparison.OrdinalIgnoreCase))
 {
     Environment.ExitCode = await RunResetPasswordAsync(args, rawDatabaseUrl);
@@ -24,6 +27,10 @@ var connectionString = DbInitializer.NormalizeConnectionString(rawDatabaseUrl ??
 DbInitializer.Initialize(connectionString);
 
 var inviteCode = builder.Configuration["INVITE_CODE"] ?? string.Empty;
+
+// IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+// Default `COOKIE_SECURE` to true so session cookies require HTTPS over Tailscale;
+// only set `COOKIE_SECURE=false` for local HTTP development or tests.
 var cookieSecureValue = builder.Configuration["COOKIE_SECURE"];
 var cookieSecure = !string.Equals(cookieSecureValue, "false", StringComparison.OrdinalIgnoreCase);
 
@@ -119,4 +126,5 @@ static async Task<int> RunResetPasswordAsync(string[] args, string? rawDatabaseU
     return 0;
 }
 
+// Exposed for WebApplicationFactory in backend.Tests.
 public partial class Program { }

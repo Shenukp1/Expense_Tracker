@@ -1,3 +1,5 @@
+// The purpose of this file is to render the Monthly Budgets page, either standalone or embedded inside AppShell.
+
 import { useState } from "react";
 import type { CurrencyCode } from "../api/auth";
 import { MonthlyBudgetsSection } from "../components/MonthlyBudgetsSection";

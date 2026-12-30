@@ -1,3 +1,5 @@
+// The purpose of this file is to map authenticated CRUD endpoints for user categories.
+
 using backend.Middleware;
 using backend.Models;
 using backend.Repositories;
@@ -46,6 +48,7 @@ public static class CategoryEndpoints
                         var created = await categoryRepository.CreateAsync(user.Id, name, ct);
                         return Results.Created($"/api/categories/{created.Id}", created);
                     }
+                    // Surface case-insensitive unique index violations as HTTP 409.
                     catch (PostgresException ex)
                         when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
                     {

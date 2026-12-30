@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run PostgreSQL, backend, and frontend locally.
+# The purpose of this script is to run PostgreSQL, the backend, and the frontend locally.
 # Run `nix develop` first if you are using Nix.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,6 +44,9 @@ mkdir -p "$PGDATA/run"
 
 if ! pg_ctl -D "$PGDATA" status >/dev/null 2>&1; then
     echo "Starting PostgreSQL on 127.0.0.1:$PGPORT..."
+    # IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    # Put the unix socket inside `.pgdata/run` so non-root Nix Postgres
+    # doesn't fail trying to write to `/run/postgresql`.
     pg_ctl -D "$PGDATA" -l "$PGDATA/postgres.log" -o "-k $PGDATA/run -p $PGPORT -h 127.0.0.1" start
     STARTED_PG=1
 fi
@@ -62,6 +65,7 @@ fi
 
 export DATABASE_URL="Host=127.0.0.1;Port=$PGPORT;Database=$PGDATABASE;Username=$PGUSER"
 export INVITE_CODE="${INVITE_CODE:-dev-invite}"
+# Local dev runs over plain HTTP, so disable HTTPS-only session cookies.
 export COOKIE_SECURE=false
 
 echo "Starting backend (http://localhost:8080/api/health)..."

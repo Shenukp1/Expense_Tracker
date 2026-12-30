@@ -1,9 +1,12 @@
+// The purpose of this file is to run user-scoped SQL queries for budget categories.
+
 using backend.Models;
 using Dapper;
 using Npgsql;
 
 namespace backend.Repositories;
 
+// Every query filters by `user_id` so users can only access their own categories.
 public sealed class CategoryRepository(NpgsqlDataSource dataSource)
 {
     public async Task<IReadOnlyList<CategoryDto>> ListAsync(

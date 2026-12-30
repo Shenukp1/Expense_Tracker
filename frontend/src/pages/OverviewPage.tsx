@@ -1,3 +1,5 @@
+// The purpose of this file is to render the placeholder Overview page until Phase 5 connects live data.
+
 export const OverviewPage = () => {
   return (
     <div className="flex flex-col gap-6">

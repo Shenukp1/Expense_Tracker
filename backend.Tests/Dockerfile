@@ -1,4 +1,9 @@
-# Build and run the backend xUnit + PostgreSQL integration tests in a reproducible container
+# The purpose of this Dockerfile is to build and run the backend xUnit + PostgreSQL
+# integration tests inside a reproducible container.
+
+# IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+# Multi-layer restore-then-build with no host bind mounts or mutable cache
+# keeps test results reproducible across local machines and CI.
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 

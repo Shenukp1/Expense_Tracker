@@ -1,3 +1,5 @@
+// The purpose of this file is to wrap fetch with JSON handling, API error parsing, and session cookies.
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -42,6 +44,9 @@ export const apiFetch = async <T>(
     headers.set("Content-Type", "application/json");
   }
 
+  // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+  // Always send credentials so the browser attaches the HttpOnly `sid` cookie
+  // automatically across the Vite/Nginx `/api` proxy.
   const response = await fetch(path, {
     ...options,
     headers,

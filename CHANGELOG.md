@@ -26,6 +26,7 @@ Rules for entries:
 - Pure-Nix local PostgreSQL lifecycle in `runLocalDevelopment.sh`, `postgresql` in `nix/cs-ts-env.nix`, `postgres:16-alpine` in `docker-compose.yml`, and `.env.example`.
 - Backend xUnit + PostgreSQL integration tests (`backend.Tests`), `docker-compose.test.yml`, and frontend Vitest suites.
 - Frontend auth flow (`LoginPage`, `RegisterPage`, `AuthContext`), `AppShell` with auth guard and offline banner, 4-tab + quick-add `BottomDock`, placeholder routes, and `react-router-dom` routing.
+- Code comment conventions in AGENTS.md (file-purpose headers and IMPORTANT_NOTE callouts).
 
 ### Changed
 - Updated `runTest.sh` and `.github/workflows/test.yml` to run both frontend and backend Docker test suites.

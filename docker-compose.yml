@@ -1,3 +1,5 @@
+# The purpose of this file is to run PostgreSQL, the backend API, and the Nginx frontend together in Docker.
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -25,6 +27,7 @@ services:
       - ASPNETCORE_HTTP_PORTS=8080
       - DATABASE_URL=Host=postgres;Port=5432;Database=${POSTGRES_DB:-budget_tracker};Username=${POSTGRES_USER:-budget};Password=${POSTGRES_PASSWORD:-change-me}
       - INVITE_CODE=${INVITE_CODE:-change-me}
+      # Default to true for HTTPS behind Tailscale; set false only for local HTTP.
       - COOKIE_SECURE=${COOKIE_SECURE:-true}
     depends_on:
       postgres:

@@ -1,3 +1,5 @@
+# The purpose of this file is to run the Dockerized test suites on pushes, PRs, and manual runs.
+
 name: Tests
 
 on:

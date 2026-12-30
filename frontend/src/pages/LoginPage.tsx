@@ -1,3 +1,5 @@
+// The purpose of this file is to render the sign-in form and redirect users back to their intended route.
+
 import { FormEvent, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -9,6 +11,7 @@ interface LocationState {
   };
 }
 
+// Reject `//` protocol-relative paths to prevent open redirects after login.
 const getRedirectTarget = (state: unknown): string => {
   const pathname = (state as LocationState | null)?.from?.pathname;
   if (

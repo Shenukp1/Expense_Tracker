@@ -1,3 +1,5 @@
+// The purpose of this file is to guard authenticated routes, track online status, and host the shared layout and bottom dock.
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Link,
@@ -114,6 +116,7 @@ export const AppShell = () => {
     );
   }
 
+  // Preserve the attempted route so LoginPage/RegisterPage redirect back after sign-in.
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }

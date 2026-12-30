@@ -1,3 +1,5 @@
+// The purpose of this file is to test BottomDock tab selection, active state, and quick-add menu behavior.
+
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

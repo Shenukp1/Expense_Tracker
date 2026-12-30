@@ -1,3 +1,5 @@
+// The purpose of this file is to normalize Postgres connection strings and run embedded DbUp migrations on startup.
+
 using Dapper;
 using DbUp;
 using Npgsql;
@@ -13,6 +15,7 @@ public static class DbInitializer
             throw new InvalidOperationException("DATABASE_URL is required.");
         }
 
+        // Pass through standard Npgsql key/value connection strings unchanged.
         if (
             !raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
             && !raw.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
@@ -61,6 +64,7 @@ public static class DbInitializer
 
     public static void Initialize(string connectionString)
     {
+        // Map Postgres snake_case columns to C# PascalCase properties automatically.
         DefaultTypeMap.MatchNamesWithUnderscores = true;
 
         var upgrader = DeployChanges

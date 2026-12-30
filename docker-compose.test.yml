@@ -1,3 +1,9 @@
+# The purpose of this file is to run backend integration tests against a fresh Postgres 16 container.
+
+# IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+# No host bind mounts or persistent volumes are attached so every test run
+# executes against an immutable image and a clean database.
+
 services:
   postgres:
     image: postgres:16-alpine

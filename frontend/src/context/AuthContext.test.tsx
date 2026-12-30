@@ -1,3 +1,5 @@
+// The purpose of this file is to test AuthContext session flows and USD/CAD currency formatting.
+
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -1,3 +1,5 @@
+// The purpose of this file is to set up a test Postgres database and WebApplicationFactory with cookie support.
+
 using backend.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -22,6 +24,7 @@ public sealed class PostgresTestFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        // Prefer the Compose Postgres service when running in Docker; otherwise start Testcontainers.
         var externalDbUrl = Environment.GetEnvironmentVariable("TEST_DATABASE_URL");
         if (!string.IsNullOrWhiteSpace(externalDbUrl))
         {
@@ -34,6 +37,7 @@ public sealed class PostgresTestFixture : IAsyncLifetime
             ConnectionString = _container.GetConnectionString();
         }
 
+        // Run migrations twice to verify DbUp scripts are idempotent.
         DbInitializer.Initialize(ConnectionString);
         DbInitializer.Initialize(ConnectionString);
 

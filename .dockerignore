@@ -1,3 +1,4 @@
+# The purpose of this file is to exclude local secrets, git data, and build artifacts from Docker contexts.
 .git
 .env
 .pgdata

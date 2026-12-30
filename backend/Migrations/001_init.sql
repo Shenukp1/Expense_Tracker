@@ -1,3 +1,5 @@
+-- The purpose of this file is to create the initial 11-table PostgreSQL schema for the budget tracker.
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE users (
@@ -54,6 +56,9 @@ CREATE TABLE month_allocations (
     budget_amount NUMERIC(12, 2) NOT NULL CHECK (budget_amount > 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    -- Composite `(tracker_id, user_id)` prevents attaching a month to another user's tracker,
+    -- and `UNIQUE (user_id, year, month)` guarantees tracker ranges never overlap per user.
     CONSTRAINT fk_month_allocations_tracker_user
         FOREIGN KEY (tracker_id, user_id)
         REFERENCES monthly_budget_trackers(id, user_id)
@@ -74,6 +79,9 @@ CREATE TABLE transactions (
     notes TEXT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    -- Composite `(month_allocation_id, user_id)` enforces tenant isolation at the DB level,
+    -- and `ON DELETE RESTRICT` blocks deleting a tracker or month while transactions exist.
     CONSTRAINT fk_transactions_month_allocation_user
         FOREIGN KEY (month_allocation_id, user_id)
         REFERENCES month_allocations(id, user_id)
@@ -126,6 +134,7 @@ CREATE TABLE recurring_commitments (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT chk_recurring_dates CHECK (end_date IS NULL OR end_date >= start_date),
+    -- Only savings commitments may link to a savings goal.
     CONSTRAINT chk_recurring_goal_type CHECK (
         (commitment_type = 'bill' AND savings_goal_id IS NULL) OR commitment_type = 'savings'
     )
@@ -150,6 +159,7 @@ CREATE TABLE savings_contributions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     savings_goal_id UUID NOT NULL REFERENCES savings_goals(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    -- Unique nullable FK ensures each paid occurrence logs at most one savings entry.
     recurring_occurrence_id UUID NULL UNIQUE REFERENCES recurring_occurrences(id) ON DELETE SET NULL,
     amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
     type VARCHAR(15) NOT NULL DEFAULT 'deposit' CHECK (type IN ('deposit', 'withdrawal')),

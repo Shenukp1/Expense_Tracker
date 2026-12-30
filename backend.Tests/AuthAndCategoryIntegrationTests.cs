@@ -1,3 +1,5 @@
+// The purpose of this file is to test schema setup, auth flows, account settings, and category isolation against Postgres.
+
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -10,6 +12,7 @@ namespace backend.Tests;
 [Collection("Postgres")]
 public sealed class AuthAndCategoryIntegrationTests(PostgresTestFixture fixture) : IAsyncLifetime
 {
+    // Wipe all user-owned rows before each test via cascading foreign keys.
     public Task InitializeAsync() => fixture.ResetDatabaseAsync();
 
     public Task DisposeAsync() => Task.CompletedTask;

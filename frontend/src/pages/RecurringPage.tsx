@@ -1,3 +1,5 @@
+// The purpose of this file is to render the placeholder Recurring page until Phase 3 is implemented.
+
 export const RecurringPage = () => {
   return (
     <div className="flex flex-col gap-6">

@@ -1,3 +1,5 @@
+// The purpose of this file is to define request, response, and database record types for auth and categories.
+
 namespace backend.Models;
 
 public sealed class UserRecord
@@ -9,6 +11,7 @@ public sealed class UserRecord
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
+    // Trim fixed-width CHAR(3) currency values returned by Postgres.
     public UserDto ToDto() => new(Id, Username, CurrencyCode.Trim());
 }
 

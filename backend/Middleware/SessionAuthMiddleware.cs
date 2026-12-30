@@ -1,3 +1,5 @@
+// The purpose of this file is to authenticate requests from the session cookie and slide active session expiry.
+
 using backend.Models;
 using backend.Repositories;
 using backend.Services;
@@ -21,6 +23,9 @@ public sealed class SessionAuthMiddleware(RequestDelegate next)
             && !string.IsNullOrWhiteSpace(rawToken)
         )
         {
+            // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+            // Hash the raw cookie token before querying Postgres because only SHA-256
+            // digests are persisted in `sessions.token_hash`.
             var tokenHash = AuthService.HashToken(rawToken);
             var session = await userRepository.GetActiveSessionUserAsync(
                 tokenHash,
@@ -43,6 +48,7 @@ public sealed class SessionAuthMiddleware(RequestDelegate next)
                         StringComparison.OrdinalIgnoreCase
                     );
 
+                // Skip sliding renewal on logout so revoked cookies aren't re-issued in the response.
                 if (!isLogoutPath)
                 {
                     var newExpiry = DateTimeOffset.UtcNow.Add(AuthService.SessionDuration);

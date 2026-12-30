@@ -1,3 +1,5 @@
+// The purpose of this file is to handle password hashing, session tokens, input validation, and auth cookie options.
+
 using System.Security.Cryptography;
 using System.Text;
 using backend.Models;
@@ -24,6 +26,9 @@ public sealed class AuthService
         return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Store only SHA-256 digests of raw session tokens in Postgres so a database
+    // leak never exposes usable `sid` cookies.
     public static string HashToken(string token)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
@@ -37,7 +42,9 @@ public sealed class AuthService
             return false;
         }
 
-        // Compare SHA-256 digests so FixedTimeEquals never leaks length differences.
+        // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+        // Compare SHA-256 digests with FixedTimeEquals so invite-code verification
+        // runs in constant time and does not leak length differences.
         var providedHash = SHA256.HashData(Encoding.UTF8.GetBytes(providedCode));
         var configuredHash = SHA256.HashData(Encoding.UTF8.GetBytes(configuredCode));
         return CryptographicOperations.FixedTimeEquals(providedHash, configuredHash);
@@ -86,6 +93,7 @@ public sealed class AuthService
         return (trimmed, null);
     }
 
+    // Keep HttpOnly + SameSite=Lax; `cookieSecure` defaults to true for HTTPS behind Tailscale.
     public static CookieOptions BuildSessionCookieOptions(
         bool cookieSecure,
         DateTimeOffset expires

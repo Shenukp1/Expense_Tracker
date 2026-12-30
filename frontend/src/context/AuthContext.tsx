@@ -1,3 +1,5 @@
+// The purpose of this file is to manage the signed-in user session and currency formatting across the app.
+
 import {
   createContext,
   useCallback,
@@ -94,6 +96,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [setUser],
   );
 
+  // Treat 401 on logout as already signed out so stale sessions still clear local state.
   const logout = useCallback(async (): Promise<void> => {
     try {
       await authApi.logout();

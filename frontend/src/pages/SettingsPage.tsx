@@ -1,3 +1,5 @@
+// The purpose of this file is to display account details and let users log out of one or all devices.
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";

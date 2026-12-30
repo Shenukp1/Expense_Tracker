@@ -1,3 +1,5 @@
+// The purpose of this file is to map health, authentication, session, and account settings endpoints.
+
 using backend.Middleware;
 using backend.Models;
 using backend.Repositories;
@@ -135,6 +137,7 @@ public static class AuthEndpoints
                     );
                 }
 
+                // Upgrade legacy password hashes transparently after a valid login.
                 if (verification == PasswordVerificationResult.SuccessRehashNeeded)
                 {
                     var rehashed = authService.HashPassword(user, password);
@@ -165,6 +168,7 @@ public static class AuthEndpoints
                 CancellationToken ct
             ) =>
             {
+                // Fall back to hashing the raw cookie if middleware didn't find an active session row.
                 var tokenHash = httpContext.GetAuthenticatedTokenHash();
                 if (
                     tokenHash is null
@@ -267,6 +271,7 @@ public static class AuthEndpoints
                     var newHash = authService.HashPassword(userRecord, request.NewPassword!);
                     await userRepository.UpdatePasswordHashAsync(userRecord.Id, newHash, ct);
 
+                    // Revoke all other devices while keeping the current session signed in.
                     var currentSessionId = httpContext.GetAuthenticatedSessionId();
                     if (currentSessionId is Guid keepSessionId)
                     {

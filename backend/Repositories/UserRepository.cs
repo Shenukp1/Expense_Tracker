@@ -1,3 +1,5 @@
+// The purpose of this file is to run SQL queries for users, sessions, and starter category seeding.
+
 using backend.Models;
 using Dapper;
 using Npgsql;
@@ -24,6 +26,7 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
     )
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
+        // Match usernames case-insensitively to align with `uq_users_username_lower`.
         const string sql = """
             SELECT id, username, password_hash, currency_code, created_at, updated_at
             FROM users
@@ -49,6 +52,9 @@ public sealed class UserRepository(NpgsqlDataSource dataSource)
         );
     }
 
+    // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+    // Create the user and seed all 8 starter categories in one DB transaction
+    // so a partial failure never leaves a user without default categories.
     public async Task<UserRecord> CreateUserWithDefaultCategoriesAsync(
         string username,
         string passwordHash,
