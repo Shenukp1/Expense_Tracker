@@ -86,20 +86,18 @@ git add <file>
 
 - **Port conflicts**: Ensure ports `80` (HTTP) and `8080` are not in use by other services before running `docker-compose up`.
 
+## Documentation
+
+- [Architecture & ERD](docs/ARCHITECTURE.md)
+- [Changelog](CHANGELOG.md)
+
 ## Authors
 
 - Shenuk Perera (shenukp1)
 
 ## Version History
 
-[Semantic Version](https://semver.org/) is used to define how we increment the versions of this project.
-
-- 0.0.1
-  - Initial boilerplate release
-  - C# .NET 8 Minimal API backend with CORS support
-  - TypeScript React PWA with Vite and Workbox service worker
-  - Nix flake development environment (`nix develop`)
-  - Multi-stage Dockerfiles and Docker Compose orchestration
+See [CHANGELOG.md](CHANGELOG.md) (versioned with [Semantic Versioning 2.0.0](https://semver.org/)).
 
 ## License
 
