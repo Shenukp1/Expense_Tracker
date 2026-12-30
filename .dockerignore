@@ -1,0 +1,8 @@
+.git
+.env
+.pgdata
+backups
+frontend/node_modules
+frontend/dist
+**/bin
+**/obj

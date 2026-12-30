@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run frontend and backend test suites inside Docker
+# Run frontend and backend test suites inside isolated, reproducible Docker containers
+# with no host bind mounts.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -11,10 +12,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# `--target test` stops after the `test` stage instead of building Nginx.
-# `--no-cache-filter test` keeps `npm install` cached in the `deps` stage,
-# while still forcing `npm test` to actually run every time we call this script.
-# `--progress=plain` prints the vitest output directly to the terminal.
+# `--target test` runs only the frontend `test` stage; `--no-cache-filter test`
+# keeps `npm ci` cached in `deps` while re-running `npm test` every invocation.
 echo "Running frontend tests in Docker..."
 docker build \
     --target test \
@@ -22,6 +21,7 @@ docker build \
     --progress=plain \
     "$ROOT_DIR/frontend"
 
+# Builds the self-contained backend.Tests image and runs xUnit against a fresh Postgres 16 container.
 echo "Running backend integration tests in Docker..."
 docker compose -f "$ROOT_DIR/docker-compose.test.yml" up \
     --build \

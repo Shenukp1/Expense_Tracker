@@ -82,6 +82,14 @@ cd bugdet_tracker
    ./runTailscale.sh --shutdown
    ```
 
+### Testing
+
+Run both the frontend and backend test suites in reproducible Docker containers (no host bind mounts):
+
+```bash
+./runTest.sh
+```
+
 ## Help
 
 - **Nix Flake untracked files**: Nix flakes ignore files not tracked by Git. If you create new files or modify configurations, ensure they are tracked:
