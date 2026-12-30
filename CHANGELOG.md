@@ -16,6 +16,15 @@ Rules for entries:
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+### Added
+- Savings goals and contributions API (`/api/savings-goals`) with computed `currentSaved`, clamped `percentComplete`, linked recurring commitment metadata, and strict user isolation.
+- Transactional `UpsertOccurrenceContributionAsync` and `DeleteOccurrenceContributionAsync` helpers on `SavingsRepository` for recurring savings integration.
+- PostgreSQL integration tests (`SavingsIntegrationTests`) covering goal CRUD, deposit/withdrawal math, helper idempotency, FK nulling on goal delete, and cross-user isolation.
+- Savings page (`SavingsPage`), goal and entry modals (`SavingsGoalModal`, `SavingsContributionModal`), API client, TypeScript types, and Vitest tests.
+- Wired recurring savings occurrence status transitions to auto-log/remove savings contributions and added a `Savings Goal` selector to `RecurringCommitmentModal`.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

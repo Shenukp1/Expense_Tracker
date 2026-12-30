@@ -23,7 +23,10 @@ public sealed record OccurrenceUpdateResult(
     string? ErrorMessage = null
 );
 
-public sealed class RecurringRepository(NpgsqlDataSource dataSource)
+public sealed class RecurringRepository(
+    NpgsqlDataSource dataSource,
+    SavingsRepository savingsRepository
+)
 {
     public async Task<bool> CategoryExistsAsync(
         Guid userId,
@@ -540,7 +543,31 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
                 )
             );
 
-            // Wave 3 (PR 5 / phase4-savings): hook SavingsRepository.UpsertOccurrenceContributionAsync when row.CommitmentType == "savings" && row.SavingsGoalId.HasValue.
+            // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+            // Auto-sync runs inside the same DB transaction as updating recurring_occurrences.status
+            // so a paid occurrence and its savings contribution can never end up out of sync if either write fails.
+            if (
+                string.Equals(row.CommitmentType, "savings", StringComparison.Ordinal)
+                && row.SavingsGoalId.HasValue
+            )
+            {
+                var dueDate = DateOnly.ParseExact(
+                    row.DueDate,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture
+                );
+                await savingsRepository.UpsertOccurrenceContributionAsync(
+                    conn,
+                    tx,
+                    userId,
+                    row.SavingsGoalId.Value,
+                    occurrenceId,
+                    row.AmountDue,
+                    dueDate,
+                    $"Auto-logged from recurring savings: {row.CommitmentName}",
+                    ct
+                );
+            }
         }
         else
         {
@@ -590,7 +617,14 @@ public sealed class RecurringRepository(NpgsqlDataSource dataSource)
                 );
             }
 
-            // Wave 3 (PR 5 / phase4-savings): hook SavingsRepository.DeleteOccurrenceContributionAsync when transitioning away from "paid".
+            // Clean up any auto-logged deposit inside the same transaction when leaving "paid".
+            await savingsRepository.DeleteOccurrenceContributionAsync(
+                conn,
+                tx,
+                userId,
+                occurrenceId,
+                ct
+            );
         }
 
         await tx.CommitAsync(ct);

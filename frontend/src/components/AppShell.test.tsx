@@ -44,7 +44,11 @@ const mockFetchByUrl = (
     if (handler) {
       return Promise.resolve(handler());
     }
-    if (url === "/api/trackers" || url === "/api/categories") {
+    if (
+      url === "/api/trackers" ||
+      url === "/api/categories" ||
+      url === "/api/savings-goals"
+    ) {
       return Promise.resolve(mockJsonResponse([]));
     }
     if (url.startsWith("/api/income-streams")) {
