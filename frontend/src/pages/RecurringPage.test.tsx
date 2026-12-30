@@ -84,6 +84,9 @@ describe("RecurringPage", () => {
             { id: "cat-1", name: "Bills", createdAt: "2026-01-01T00:00:00Z" },
           ]);
         }
+        if (url === "/api/savings-goals") {
+          return jsonResponse([]);
+        }
         if (url.startsWith("/api/income-streams?month=") && method === "GET") {
           const month = new URL(url, "http://localhost").searchParams.get(
             "month",
@@ -213,6 +216,9 @@ describe("RecurringPage", () => {
         return jsonResponse({ id: "u1", username: "alex", currencyCode: "USD" });
       }
       if (url === "/api/categories") {
+        return jsonResponse([]);
+      }
+      if (url === "/api/savings-goals") {
         return jsonResponse([]);
       }
       if (url.startsWith("/api/income-streams")) {
@@ -399,6 +405,9 @@ describe("RecurringPage", () => {
       if (url === "/api/categories") {
         return jsonResponse([]);
       }
+      if (url === "/api/savings-goals") {
+        return jsonResponse([]);
+      }
       if (url.startsWith("/api/income-streams")) {
         return jsonResponse({
           streams: [],
@@ -421,5 +430,123 @@ describe("RecurringPage", () => {
     expect(
       await screen.findByRole("dialog", { name: "Add Recurring Commitment" }),
     ).toBeInTheDocument();
+  });
+
+  it("links a recurring savings commitment to a savings goal", async () => {
+    const user = userEvent.setup();
+    const currentMonth = getCurrentMonthKey();
+    let submittedPayload: unknown = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+
+      if (url === "/api/auth/me") {
+        return jsonResponse({ id: "u1", username: "alex", currencyCode: "USD" });
+      }
+      if (url === "/api/categories") {
+        return jsonResponse([]);
+      }
+      if (url === "/api/savings-goals") {
+        return jsonResponse([
+          {
+            id: "g-1",
+            name: "Emergency Fund",
+            targetAmount: 5000,
+            targetDate: null,
+            notes: null,
+            isArchived: false,
+            currentSaved: 1000,
+            percentComplete: 20,
+            linkedRecurringCount: 0,
+            linkedRecurringNames: [],
+            contributions: [],
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-01-01T00:00:00Z",
+          },
+          {
+            id: "g-arch",
+            name: "Old Trip",
+            targetAmount: 1000,
+            targetDate: null,
+            notes: null,
+            isArchived: true,
+            currentSaved: 1000,
+            percentComplete: 100,
+            linkedRecurringCount: 0,
+            linkedRecurringNames: [],
+            contributions: [],
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-01-01T00:00:00Z",
+          },
+        ]);
+      }
+      if (url.startsWith("/api/income-streams")) {
+        return jsonResponse({
+          streams: [],
+          month: currentMonth,
+          projectedMonthlyTotal: 0,
+        });
+      }
+      if (url.startsWith("/api/recurring?month=") && method === "GET") {
+        return jsonResponse({
+          month: currentMonth,
+          summary: { dueThisMonth: 0, carriedArrears: 0, paid: 0 },
+          commitments: [],
+        });
+      }
+      if (url === "/api/recurring" && method === "POST") {
+        submittedPayload = JSON.parse(String(init?.body));
+        return jsonResponse(
+          {
+            id: "rec-save",
+            ...(submittedPayload as Record<string, unknown>),
+            categoryName: null,
+            savingsGoalName: "Emergency Fund",
+            createdAt: "2026-12-01T00:00:00Z",
+            updatedAt: "2026-12-01T00:00:00Z",
+          },
+          201,
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderPage();
+    await screen.findByRole("button", { name: "+ Add Recurring" });
+    await user.click(screen.getByRole("button", { name: "+ Add Recurring" }));
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Add Recurring Commitment",
+    });
+
+    // Hidden for bills
+    expect(
+      within(dialog).queryByLabelText("Savings Goal (optional)"),
+    ).not.toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText("Name"), "Auto Save");
+    await user.type(within(dialog).getByLabelText("Amount"), "250");
+    await user.selectOptions(within(dialog).getByLabelText("Type"), "savings");
+
+    const goalSelect = within(dialog).getByLabelText("Savings Goal (optional)");
+    expect(goalSelect).toBeInTheDocument();
+    expect(
+      within(goalSelect).queryByRole("option", { name: /Old Trip/ }),
+    ).not.toBeInTheDocument();
+    await user.selectOptions(goalSelect, "g-1");
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Add Commitment" }),
+    );
+
+    await waitFor(() => {
+      expect(submittedPayload).toMatchObject({
+        name: "Auto Save",
+        amount: 250,
+        commitmentType: "savings",
+        savingsGoalId: "g-1",
+      });
+    });
   });
 });

@@ -9,10 +9,12 @@ import type {
   RecurringCommitmentMonth,
   RecurringCommitmentPayload,
 } from "../types/recurring";
+import type { SavingsGoal } from "../types/savings";
 
 interface RecurringCommitmentModalProps {
   initialCommitment: RecurringCommitmentMonth | null;
   categories: CategoryOption[];
+  savingsGoals: SavingsGoal[];
   defaultStartDate: string;
   onClose: () => void;
   onSave: (payload: RecurringCommitmentPayload) => Promise<void>;
@@ -28,6 +30,7 @@ const CADENCE_OPTIONS: { value: RecurringCadence; label: string }[] = [
 export const RecurringCommitmentModal = ({
   initialCommitment,
   categories,
+  savingsGoals,
   defaultStartDate,
   onClose,
   onSave,
@@ -49,7 +52,15 @@ export const RecurringCommitmentModal = ({
   const [categoryId, setCategoryId] = useState(
     initialCommitment?.categoryId ?? "",
   );
+  const [savingsGoalId, setSavingsGoalId] = useState(
+    initialCommitment?.savingsGoalId ?? "",
+  );
   const [isActive, setIsActive] = useState(initialCommitment?.isActive ?? true);
+
+  const selectableGoals = savingsGoals.filter(
+    (goal) =>
+      !goal.isArchived || goal.id === initialCommitment?.savingsGoalId,
+  );
   const [notes, setNotes] = useState(initialCommitment?.notes ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -102,9 +113,7 @@ export const RecurringCommitmentModal = ({
         // Keep any existing savingsGoalId when editing a savings commitment, and clear it
         // when switched back to a bill so it matches the backend validation rule.
         savingsGoalId:
-          commitmentType === "savings"
-            ? (initialCommitment?.savingsGoalId ?? null)
-            : null,
+          commitmentType === "savings" ? savingsGoalId || null : null,
         isActive,
         notes: notes.trim() || null,
       });
@@ -204,6 +213,24 @@ export const RecurringCommitmentModal = ({
               </select>
             </label>
           </div>
+
+          {commitmentType === "savings" && (
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-soft">
+              Savings Goal (optional)
+              <select
+                value={savingsGoalId}
+                onChange={(e) => setSavingsGoalId(e.target.value)}
+                className="w-full rounded-xl border border-sand bg-cream/60 px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink"
+              >
+                <option value="">None</option>
+                {selectableGoals.map((goal) => (
+                  <option key={goal.id} value={goal.id}>
+                    {goal.isArchived ? `${goal.name} (Archived)` : goal.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-soft">

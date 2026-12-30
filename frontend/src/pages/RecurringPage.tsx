@@ -17,9 +17,11 @@ import {
   updateOccurrenceStatus,
   updateRecurringCommitment,
 } from "../api/recurring";
+import { getSavingsGoals } from "../api/savings";
 import { IncomeStreamModal } from "../components/IncomeStreamModal";
 import { RecurringCommitmentModal } from "../components/RecurringCommitmentModal";
 import { useAuth } from "../context/AuthContext";
+import type { SavingsGoal } from "../types/savings";
 import type {
   CategoryOption,
   IncomeCadence,
@@ -98,6 +100,7 @@ export const RecurringPage = () => {
     [],
   );
   const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -200,7 +203,18 @@ export const RecurringPage = () => {
         // Categories are optional for recurring commitments.
       }
     };
+    const loadSavingsGoals = async () => {
+      try {
+        const list = await getSavingsGoals();
+        if (!cancelled) {
+          setSavingsGoals(list);
+        }
+      } catch {
+        // Savings goals are optional for recurring commitments.
+      }
+    };
     void loadCategories();
+    void loadSavingsGoals();
     return () => {
       cancelled = true;
     };
@@ -900,6 +914,7 @@ export const RecurringPage = () => {
           key={editingCommitment?.id ?? "new-recurring"}
           initialCommitment={editingCommitment}
           categories={categories}
+          savingsGoals={savingsGoals}
           defaultStartDate={defaultStartDate}
           onClose={closeRecurringModal}
           onSave={handleSaveCommitment}

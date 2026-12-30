@@ -386,6 +386,111 @@ public sealed class SavingsIntegrationTests(PostgresTestFixture fixture) : IAsyn
     }
 
     [Fact]
+    public async Task RecurringOccurrence_PaidUnpaidSkipped_AutoSyncsSavingsContribution()
+    {
+        using var client = fixture.CreateCookieClient();
+        await RegisterAsync(client, "Alice", "password123");
+        var goal = await CreateGoalAsync(client, "House Fund", 1000m, "2027-12-31");
+
+        var createRecurring = await client.PostAsJsonAsync(
+            "/api/recurring",
+            new
+            {
+                name = "Monthly House Save",
+                amount = 250m,
+                commitmentType = "savings",
+                cadence = "monthly",
+                startDate = "2026-12-15",
+                savingsGoalId = goal.Id,
+            }
+        );
+        Assert.Equal(HttpStatusCode.Created, createRecurring.StatusCode);
+
+        var monthView = await client.GetFromJsonAsync<RecurringMonthResponse>(
+            "/api/recurring?month=2026-12"
+        );
+        Assert.NotNull(monthView);
+        var commitment = Assert.Single(monthView.Commitments);
+        Assert.Equal(goal.Id, commitment.SavingsGoalId);
+        Assert.Equal("House Fund", commitment.SavingsGoalName);
+        var occurrence = Assert.Single(commitment.CurrentMonthOccurrences);
+
+        // Marking paid auto-creates a savings_contributions deposit row
+        var paidResp = await client.PatchAsJsonAsync(
+            $"/api/recurring/occurrences/{occurrence.Id}",
+            new { status = "paid", postToBudget = false }
+        );
+        Assert.Equal(HttpStatusCode.OK, paidResp.StatusCode);
+
+        var goalAfterPaid = await client.GetFromJsonAsync<SavingsGoalDto>(
+            $"/api/savings-goals/{goal.Id}"
+        );
+        Assert.NotNull(goalAfterPaid);
+        Assert.Equal(250m, goalAfterPaid.CurrentSaved);
+        Assert.Equal(25m, goalAfterPaid.PercentComplete);
+        var autoEntry = Assert.Single(goalAfterPaid.Contributions);
+        Assert.Equal(occurrence.Id, autoEntry.RecurringOccurrenceId);
+        Assert.Equal("deposit", autoEntry.Type);
+        Assert.Equal(250m, autoEntry.Amount);
+        Assert.Equal("2026-12-15", autoEntry.ContributedOn);
+
+        // Repeating paid is idempotent (no duplicate contribution)
+        var paidAgainResp = await client.PatchAsJsonAsync(
+            $"/api/recurring/occurrences/{occurrence.Id}",
+            new { status = "paid", postToBudget = false }
+        );
+        Assert.Equal(HttpStatusCode.OK, paidAgainResp.StatusCode);
+
+        var goalAfterRepeat = await client.GetFromJsonAsync<SavingsGoalDto>(
+            $"/api/savings-goals/{goal.Id}"
+        );
+        Assert.NotNull(goalAfterRepeat);
+        Assert.Equal(250m, goalAfterRepeat.CurrentSaved);
+        Assert.Single(goalAfterRepeat.Contributions);
+
+        // Switching back to unpaid deletes the auto-logged contribution
+        var unpaidResp = await client.PatchAsJsonAsync(
+            $"/api/recurring/occurrences/{occurrence.Id}",
+            new { status = "unpaid", postToBudget = false }
+        );
+        Assert.Equal(HttpStatusCode.OK, unpaidResp.StatusCode);
+
+        var goalAfterUnpaid = await client.GetFromJsonAsync<SavingsGoalDto>(
+            $"/api/savings-goals/{goal.Id}"
+        );
+        Assert.NotNull(goalAfterUnpaid);
+        Assert.Equal(0m, goalAfterUnpaid.CurrentSaved);
+        Assert.Empty(goalAfterUnpaid.Contributions);
+
+        // Switching paid -> skipped also removes the auto-logged contribution
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (
+                await client.PatchAsJsonAsync(
+                    $"/api/recurring/occurrences/{occurrence.Id}",
+                    new { status = "paid", postToBudget = false }
+                )
+            ).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (
+                await client.PatchAsJsonAsync(
+                    $"/api/recurring/occurrences/{occurrence.Id}",
+                    new { status = "skipped", postToBudget = false }
+                )
+            ).StatusCode
+        );
+
+        var goalAfterSkipped = await client.GetFromJsonAsync<SavingsGoalDto>(
+            $"/api/savings-goals/{goal.Id}"
+        );
+        Assert.NotNull(goalAfterSkipped);
+        Assert.Equal(0m, goalAfterSkipped.CurrentSaved);
+        Assert.Empty(goalAfterSkipped.Contributions);
+    }
+
+    [Fact]
     public async Task DeletingGoal_NullsRecurringGoalIdAndKeepsCommitmentRow()
     {
         using var client = fixture.CreateCookieClient();

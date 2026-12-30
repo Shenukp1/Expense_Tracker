@@ -23,6 +23,7 @@ Rules for entries:
 - Transactional `UpsertOccurrenceContributionAsync` and `DeleteOccurrenceContributionAsync` helpers on `SavingsRepository` for recurring savings integration.
 - PostgreSQL integration tests (`SavingsIntegrationTests`) covering goal CRUD, deposit/withdrawal math, helper idempotency, FK nulling on goal delete, and cross-user isolation.
 - Savings page (`SavingsPage`), goal and entry modals (`SavingsGoalModal`, `SavingsContributionModal`), API client, TypeScript types, and Vitest tests.
+- Wired recurring savings occurrence status transitions to auto-log/remove savings contributions and added a `Savings Goal` selector to `RecurringCommitmentModal`.
 
 ## [0.4.0] - 2026-12-30
 
