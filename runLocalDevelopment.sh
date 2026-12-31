@@ -56,15 +56,13 @@ if [[ ! -f "$PGDATA/PG_VERSION" ]]; then
     initdb -D "$PGDATA" -U "$PGUSER" --auth=trust --encoding=UTF8 --locale=C
 fi
 
-mkdir -p "$PGDATA/run"
-
 # start the local PostgreSQL server if it isn't already running
 if ! pg_ctl -D "$PGDATA" status >/dev/null 2>&1; then
     echo "Starting PostgreSQL on 127.0.0.1:$PGPORT..."
-    # IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
-    # Put the unix socket inside `.pgdata/run` so non-root Nix Postgres
-    # doesn't fail trying to write to `/run/postgresql`.
-    pg_ctl -D "$PGDATA" -l "$PGDATA/postgres.log" -o "-k $PGDATA/run -p $PGPORT -h 127.0.0.1" start
+    # IMPORTANT_NOTE(shenukp1) Dec 31, 2026:
+    # Disable the unix socket (`-k ''`) and use TCP 127.0.0.1 only. Non-root Nix Postgres
+    # can't write to `/run/postgresql`, and long worktree paths exceed the 107-byte socket limit.
+    pg_ctl -D "$PGDATA" -l "$PGDATA/postgres.log" -o "-k '' -p $PGPORT -h 127.0.0.1" start
     STARTED_PG=1
 fi
 

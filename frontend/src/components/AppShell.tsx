@@ -229,6 +229,10 @@ export const AppShell = () => {
     [sortedTrackers, refreshTrackers, bumpTransactionsVersion],
   );
 
+  const handleAddRecurring = useCallback(() => {
+    navigate("/recurring?new=1");
+  }, [navigate]);
+
   const outletContext = useMemo<AppShellContextValue>(
     () => ({
       trackers: visibleTrackers,
@@ -386,6 +390,7 @@ export const AppShell = () => {
         hasTrackers={visibleTrackers.length > 0}
         onAddMonthlyBudget={handleAddMonthlyBudget}
         onAddTransaction={handleAddTransaction}
+        onAddRecurring={handleAddRecurring}
       />
 
       {isQuickTxOpen && defaultQuickTracker && (

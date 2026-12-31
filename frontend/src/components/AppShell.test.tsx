@@ -48,6 +48,24 @@ const mockFetchByUrl = (
     if (url === "/api/trackers" || url === "/api/categories") {
       return Promise.resolve(mockJsonResponse([]));
     }
+    if (url.startsWith("/api/income-streams")) {
+      return Promise.resolve(
+        mockJsonResponse({
+          streams: [],
+          month: "2026-12",
+          projectedMonthlyTotal: 0,
+        }),
+      );
+    }
+    if (url.startsWith("/api/recurring?month=")) {
+      return Promise.resolve(
+        mockJsonResponse({
+          month: "2026-12",
+          summary: { dueThisMonth: 0, carriedArrears: 0, paid: 0 },
+          commitments: [],
+        }),
+      );
+    }
     throw new Error(`Unexpected fetch URL: ${url}`);
   });
 
