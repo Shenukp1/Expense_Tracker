@@ -53,6 +53,23 @@
         "type": "github"
       }
     },
+    "impeccable-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798366564,
+        "narHash": "sha256-dX/PN2E+eZshyoVt6s1fLUPkHl8r9rG0P1G+HcMmlJM=",
+        "owner": "pbakaus",
+        "repo": "impeccable",
+        "rev": "0e1a11e3f501388468b5d9949534f95a45dbb554",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pbakaus",
+        "ref": "skill-v4.13.22",
+        "repo": "impeccable",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1787631388,
@@ -104,6 +121,7 @@
       "inputs": {
         "flake-parts": "flake-parts",
         "git-hooks-nix": "git-hooks-nix",
+        "impeccable-src": "impeccable-src",
         "nixpkgs": "nixpkgs_2"
       }
     }

@@ -1,7 +1,7 @@
 // The purpose of this file is to test the user flows of MonthlyBudgetCreatorModal
 // before wiring up editing and transaction views.
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -19,6 +19,16 @@ import { MonthlyBudgetCreatorModal } from "./MonthlyBudgetCreatorModal";
 const currentYear = new Date().getUTCFullYear();
 const nextYear = currentYear + 1;
 
+const selectOptionByLabel = async (
+  user: ReturnType<typeof userEvent.setup>,
+  triggerLabel: string,
+  optionLabel: string,
+): Promise<void> => {
+  await user.click(screen.getByLabelText(triggerLabel));
+  const listbox: HTMLElement = screen.getByRole("listbox");
+  await user.click(within(listbox).getByRole("option", { name: optionLabel }));
+};
+
 describe("MonthlyBudgetCreatorModal", () => {
   it("hides month cards and Create button until both months are chosen", async () => {
     const user = userEvent.setup();
@@ -32,12 +42,12 @@ describe("MonthlyBudgetCreatorModal", () => {
 
     expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
 
-    // Pick only Start Month (January = "0") -> still hidden
-    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
+    // Pick only Start Month (January) -> still hidden
+    await selectOptionByLabel(user, "Start Month", "Jan");
     expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
 
-    // Pick End Month (February = "1") -> now revealed
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    // Pick End Month (February) -> now revealed
+    await selectOptionByLabel(user, "End Month", "Feb");
     expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
   });
 
@@ -51,9 +61,9 @@ describe("MonthlyBudgetCreatorModal", () => {
       />,
     );
 
-    // Start: May (4), End: Feb (1) of the same year
-    await user.selectOptions(screen.getByLabelText("Start Month"), "4");
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    // Start: May, End: Feb of the same year
+    await selectOptionByLabel(user, "Start Month", "May");
+    await selectOptionByLabel(user, "End Month", "Feb");
 
     expect(
       screen.getByText(
@@ -76,13 +86,10 @@ describe("MonthlyBudgetCreatorModal", () => {
       />,
     );
 
-    // Range: Dec (11) currentYear -> Feb (1) nextYear
-    await user.selectOptions(screen.getByLabelText("Start Month"), "11");
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
-    await user.selectOptions(
-      screen.getByLabelText("End Month year"),
-      String(nextYear),
-    );
+    // Range: Dec currentYear -> Feb nextYear
+    await selectOptionByLabel(user, "Start Month", "Dec");
+    await selectOptionByLabel(user, "End Month", "Feb");
+    await selectOptionByLabel(user, "End Month year", String(nextYear));
 
     const decInput = screen.getByLabelText(`Budget for Dec ${currentYear}`);
     const janInput = screen.getByLabelText(`Budget for Jan ${nextYear}`);
@@ -104,10 +111,52 @@ describe("MonthlyBudgetCreatorModal", () => {
     const createdTracker = onCreate.mock.calls[0][0];
     expect(createdTracker.startMonthKey).toBe(`${currentYear}-12`);
     expect(createdTracker.endMonthKey).toBe(`${nextYear}-02`);
+    expect(createdTracker.carryOverFromPrevious).toBe(true);
     expect(
       createdTracker.months.map((m: { budget: number }) => m.budget),
     ).toEqual([1200, 1200, 1200]);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows unchecking carry over and keeps modal open on server overlap error", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onCreate = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("August 2026 already exists in another budget tracker."),
+      );
+
+    render(
+      <MonthlyBudgetCreatorModal
+        isOpen={true}
+        onClose={onClose}
+        onCreate={onCreate}
+      />,
+    );
+
+    await selectOptionByLabel(user, "Start Month", "Aug");
+    await selectOptionByLabel(user, "End Month", "Aug");
+    const carryCheckbox = screen.getByLabelText(
+      "Carry over balance from previous budget",
+    );
+    expect(carryCheckbox).toBeChecked();
+    await user.click(carryCheckbox);
+    expect(carryCheckbox).not.toBeChecked();
+
+    await user.type(
+      screen.getByLabelText(`Budget for Aug ${currentYear}`),
+      "900",
+    );
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(
+      await screen.findByText(
+        "August 2026 already exists in another budget tracker.",
+      ),
+    ).toBeInTheDocument();
+    expect(onCreate.mock.calls[0][0].carryOverFromPrevious).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("blocks submit and shows an error when a month budget is left blank", async () => {
@@ -122,9 +171,9 @@ describe("MonthlyBudgetCreatorModal", () => {
       />,
     );
 
-    // Range: Jan (0) -> Feb (1)
-    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    // Range: Jan -> Feb
+    await selectOptionByLabel(user, "Start Month", "Jan");
+    await selectOptionByLabel(user, "End Month", "Feb");
 
     // Fill Jan, leave Feb empty
     await user.type(
@@ -165,8 +214,8 @@ describe("MonthlyBudgetCreatorModal", () => {
       "min-h-11",
     );
 
-    await user.selectOptions(startMonth, "0");
-    await user.selectOptions(endMonth, "0");
+    await selectOptionByLabel(user, "Start Month", "Jan");
+    await selectOptionByLabel(user, "End Month", "Jan");
 
     const janInput = screen.getByLabelText(`Budget for Jan ${currentYear}`);
     expect(janInput).toHaveAttribute("inputmode", "decimal");
@@ -204,8 +253,8 @@ describe("MonthlyBudgetCreatorModal", () => {
     );
 
     // Select Jan -> Feb of currentYear (overlaps Feb)
-    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    await selectOptionByLabel(user, "Start Month", "Jan");
+    await selectOptionByLabel(user, "End Month", "Feb");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       `Cannot overlap existing budget months: ${formatMonthKey(febKey)} already exists in another tracker.`,

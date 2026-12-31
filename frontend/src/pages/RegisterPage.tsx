@@ -85,16 +85,22 @@ export const RegisterPage = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-cream text-ink font-sans flex items-center justify-center px-4 py-8 pt-safe pb-safe">
+    <div className="min-h-dvh bg-canvas text-text font-sans flex items-center justify-center px-4 py-8 pt-safe pb-safe">
       <div className="w-full max-w-md flex flex-col gap-6">
-        <header className="flex flex-col items-center gap-1.5 text-center">
-          <span className="font-serif italic text-sm text-stone-muted">
-            budget tracker
-          </span>
-          <h1 className="font-serif text-3xl sm:text-4xl text-ink tracking-tight">
+        <header className="flex flex-col items-center gap-2.5 text-center">
+          <div className="flex items-center gap-2.5 pb-2">
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-full bg-accent shrink-0"
+            />
+            <span className="text-sm font-semibold tracking-tight text-text-soft">
+              budget tracker
+            </span>
+          </div>
+          <h1 className="text-3xl font-semibold text-text tracking-tight leading-tight">
             Create account.
           </h1>
-          <p className="text-xs sm:text-sm text-stone-muted">
+          <p className="text-xs sm:text-sm text-text-muted">
             Register with your household invite code to get started.
           </p>
         </header>
@@ -102,12 +108,12 @@ export const RegisterPage = () => {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="bg-ivory border border-sand rounded-2xl p-6 sm:p-8 flex flex-col gap-5"
+          className="bg-surface border border-border rounded-2xl p-6 sm:p-8 flex flex-col gap-5"
         >
           {error && (
             <div
               role="alert"
-              className="bg-terracotta-soft border border-terracotta-border text-terracotta rounded-xl px-4 py-3 text-sm"
+              className="bg-danger-soft border border-danger-border text-danger rounded-lg px-4 py-3 text-sm"
             >
               {error}
             </div>
@@ -116,7 +122,7 @@ export const RegisterPage = () => {
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="register-username"
-              className="text-xs font-medium uppercase tracking-wider text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               Username
             </label>
@@ -128,14 +134,14 @@ export const RegisterPage = () => {
               onChange={(e) => setUsername(e.target.value)}
               disabled={isSubmitting}
               placeholder="alex"
-              className="w-full min-h-11 rounded-xl border border-sand-strong bg-cream/40 px-3.5 py-2.5 text-sm text-ink placeholder:text-stone-faint focus:outline-none focus:border-ink transition-colors disabled:opacity-60"
+              className="w-full text-base sm:text-sm min-h-11 rounded-lg border border-border-strong bg-field px-3.5 py-2.5 text-text placeholder:text-text-faint focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors disabled:opacity-60"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="register-password"
-              className="text-xs font-medium uppercase tracking-wider text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               Password
             </label>
@@ -147,10 +153,10 @@ export const RegisterPage = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={isSubmitting}
-              placeholder="At least 8 characters"
-              className="w-full min-h-11 rounded-xl border border-sand-strong bg-cream/40 px-3.5 py-2.5 text-sm text-ink placeholder:text-stone-faint focus:outline-none focus:border-ink transition-colors disabled:opacity-60"
+              placeholder="Enter a password"
+              className="w-full text-base sm:text-sm min-h-11 rounded-lg border border-border-strong bg-field px-3.5 py-2.5 text-text placeholder:text-text-faint focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors disabled:opacity-60"
             />
-            <span className="text-[11px] text-stone-faint">
+            <span className="text-xs text-text-muted">
               Minimum 8 characters
             </span>
           </div>
@@ -158,7 +164,7 @@ export const RegisterPage = () => {
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="register-invite"
-              className="text-xs font-medium uppercase tracking-wider text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               Invite Code
             </label>
@@ -170,23 +176,23 @@ export const RegisterPage = () => {
               onChange={(e) => setInviteCode(e.target.value)}
               disabled={isSubmitting}
               placeholder="Enter invite code"
-              className="w-full min-h-11 rounded-xl border border-sand-strong bg-cream/40 px-3.5 py-2.5 text-sm text-ink placeholder:text-stone-faint focus:outline-none focus:border-ink transition-colors disabled:opacity-60"
+              className="w-full text-base sm:text-sm min-h-11 rounded-lg border border-border-strong bg-field px-3.5 py-2.5 text-text placeholder:text-text-faint focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors disabled:opacity-60 font-mono"
             />
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting || isLoading}
-            className="min-h-11 w-full rounded-full bg-ink hover:bg-ink-soft disabled:opacity-60 disabled:cursor-not-allowed text-ivory text-sm font-medium transition-colors cursor-pointer"
+            className="min-h-11 w-full rounded-lg bg-accent hover:bg-accent-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:opacity-60 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold transition-colors cursor-pointer"
           >
             {isSubmitting ? "Creating account…" : "Create account"}
           </button>
 
-          <p className="text-center text-xs sm:text-sm text-stone-muted">
+          <p className="text-center text-xs sm:text-sm text-text-muted">
             Already have an account?{" "}
             <Link
               to="/login"
-              className="font-medium text-ink underline underline-offset-4 hover:text-ink-soft"
+              className="font-medium text-accent-text underline underline-offset-4 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text rounded-sm"
             >
               Sign in
             </Link>

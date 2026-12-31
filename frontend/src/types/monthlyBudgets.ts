@@ -1,3 +1,6 @@
+// The purpose of this file is to define budget tracker types and pure
+// date-range helpers shared across modals, cards, and API calls.
+
 export const MONTH_NAMES = [
   "January",
   "February",
@@ -17,16 +20,29 @@ export type TransactionType = "expense" | "deposit";
 
 export interface BudgetTransaction {
   id: string;
+  monthAllocationId?: string;
+  monthKey?: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
   name: string;
   amount: number;
   type: TransactionType;
+  occurredOn?: string; // "YYYY-MM-DD"
+  notes?: string | null;
 }
 
 export interface MonthAllocation {
+  id?: string;
+  trackerId?: string;
   monthKey: string; // "YYYY-MM", e.g. "2026-12"
   year: number;
   month: number; // 0 = Jan, 11 = Dec
   budget: number;
+  rolloverIn?: number;
+  effectiveBudget?: number;
+  totalExpenses?: number;
+  totalDeposits?: number;
+  endingBalance?: number;
   transactions: BudgetTransaction[];
 }
 
@@ -34,6 +50,7 @@ export interface MonthlyBudgetTracker {
   id: string;
   startMonthKey: string;
   endMonthKey: string;
+  carryOverFromPrevious?: boolean;
   months: MonthAllocation[];
 }
 
@@ -50,6 +67,14 @@ export const formatMonthKey = (monthKey: string): string => {
     year: "numeric",
     timeZone: "UTC",
   });
+};
+
+// Uses local calendar date parts so the default matches the user's current day.
+export const getCurrentLocalDate = (now: Date = new Date()): string => {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 };
 
 // Generates all months from startKey to endKey (inclusive).
@@ -92,7 +117,7 @@ export const buildMonthRange = (
 };
 
 // Returns any months that would be dropped by shrinking the range
-// and still contain transactions (used by the Editor Modal in Step 4).
+// and still contain transactions (used by the Editor Modal).
 export const getRemovedMonthsWithTransactions = (
   newStartKey: string,
   newEndKey: string,

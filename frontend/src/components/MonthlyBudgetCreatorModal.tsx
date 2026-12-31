@@ -1,6 +1,10 @@
-import { useId, useState } from "react";
+// The purpose of this file is to render the modal for creating a new monthly
+// budget tracker and validating its date range and per-month budget amounts.
+
+import { useCallback, useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
+import type { CurrencyCode } from "../api/auth";
 import {
-  MONTH_NAMES,
   MonthAllocation,
   MonthlyBudgetTracker,
   buildMonthRange,
@@ -9,39 +13,68 @@ import {
   getOverlappingMonthKeys,
   toMonthKey,
 } from "../types/monthlyBudgets";
+import { formatCurrency } from "../utils/currency";
+import { Checkbox } from "./ui/Checkbox";
+import { MonthYearPicker } from "./ui/MonthYearPicker";
 
 interface MonthlyBudgetCreatorModalProps {
   isOpen: boolean;
   existingTrackers?: MonthlyBudgetTracker[];
+  currencyCode?: CurrencyCode;
   onClose: () => void;
-  onCreate: (tracker: MonthlyBudgetTracker) => void;
+  onCreate: (tracker: MonthlyBudgetTracker) => Promise<void> | void;
 }
 
 export const MonthlyBudgetCreatorModal = ({
   isOpen,
   existingTrackers = [],
+  currencyCode = "USD",
   onClose,
   onCreate,
 }: MonthlyBudgetCreatorModalProps) => {
+  const headingId = useId();
   const currentYear = new Date().getUTCFullYear();
   const years = Array.from({ length: 6 }, (_, i) => currentYear + i);
 
-  // "" means the user hasn't picked a month yet
   const [startMonth, setStartMonth] = useState<number | "">("");
   const [startYear, setStartYear] = useState<number>(currentYear);
   const [endMonth, setEndMonth] = useState<number | "">("");
   const [endYear, setEndYear] = useState<number>(currentYear);
 
-  // Stores typed input strings keyed by "YYYY-MM"
   const [budgetsByMonth, setBudgetsByMonth] = useState<Record<string, string>>(
     {},
   );
   const [copyFirstToAll, setCopyFirstToAll] = useState(false);
+  const [carryOverFromPrevious, setCarryOverFromPrevious] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const resetAndClose = useCallback(() => {
+    setStartMonth("");
+    setEndMonth("");
+    setStartYear(currentYear);
+    setEndYear(currentYear);
+    setBudgetsByMonth({});
+    setCopyFirstToAll(false);
+    setCarryOverFromPrevious(true);
+    setIsSubmitting(false);
+    setError(null);
+    onClose();
+  }, [currentYear, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || isSubmitting) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        resetAndClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSubmitting, resetAndClose]);
 
   if (!isOpen) return null;
 
-  // Derived range values
   const startKey = startMonth !== "" ? toMonthKey(startYear, startMonth) : "";
   const endKey = endMonth !== "" ? toMonthKey(endYear, endMonth) : "";
   const bothChosen = startKey !== "" && endKey !== "";
@@ -56,19 +89,9 @@ export const MonthlyBudgetCreatorModal = ({
   const firstMonthBudget =
     months.length > 0 ? (budgetsByMonth[months[0].monthKey] ?? "") : "";
 
-  const resetAndClose = () => {
-    setStartMonth("");
-    setEndMonth("");
-    setStartYear(currentYear);
-    setEndYear(currentYear);
-    setBudgetsByMonth({});
-    setCopyFirstToAll(false);
-    setError(null);
-    onClose();
-  };
-
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
     if (!isValidRange || hasOverlappingMonths) {
@@ -89,7 +112,7 @@ export const MonthlyBudgetCreatorModal = ({
 
       if (!trimmed || !Number.isFinite(parsed) || parsed <= 0) {
         setError(
-          `Enter a valid budget greater than $0 for ${formatMonthKey(m.monthKey)}.`,
+          `Enter a valid budget greater than ${formatCurrency(0, currencyCode)} for ${formatMonthKey(m.monthKey)}.`,
         );
         return;
       }
@@ -97,35 +120,51 @@ export const MonthlyBudgetCreatorModal = ({
       populatedMonths.push({ ...m, budget: parsed });
     }
 
-    // TODO(security): Validate budget payloads server-side once persisted to backend API
-    onCreate({
-      id: crypto.randomUUID(),
-      startMonthKey: startKey,
-      endMonthKey: endKey,
-      months: populatedMonths,
-    });
-
-    resetAndClose();
+    setIsSubmitting(true);
+    try {
+      await onCreate({
+        id: crypto.randomUUID(),
+        startMonthKey: startKey,
+        endMonthKey: endKey,
+        carryOverFromPrevious,
+        months: populatedMonths,
+      });
+      resetAndClose();
+    } catch (err) {
+      // IMPORTANT_NOTE(shenukp1) Dec 30, 2026:
+      // Keep the modal open on server errors (such as 409 month overlaps) so the
+      // user can adjust the range without losing the budgets they already typed.
+      setError(
+        err instanceof Error ? err.message : "Failed to create budget tracker.",
+      );
+      setIsSubmitting(false);
+    }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/35 backdrop-blur-[2px] sm:p-4">
-      <div className="bg-ivory w-full sm:max-w-lg max-h-[90dvh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-sand shadow-xl flex flex-col overflow-hidden">
+  const modalContent = (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-[2px] sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        className="bg-surface w-full sm:max-w-lg max-h-[90dvh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-border shadow-2xl flex flex-col overflow-hidden animate-surface-in"
+      >
         {/* Mobile drag handle */}
         <div className="flex justify-center pt-3 pb-1 sm:hidden">
-          <div className="w-10 h-1 rounded-full bg-sand-strong" />
+          <div className="w-10 h-1 rounded-full bg-border-strong" />
         </div>
 
         {/* Pinned top header */}
-        <div className="px-5 py-4 border-b border-sand flex items-center justify-between gap-3">
-          <h3 className="font-serif text-xl text-ink">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
+          <h2 id={headingId} className="text-lg font-semibold text-text">
             Create Monthly Budget Tracker
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={resetAndClose}
+            disabled={isSubmitting}
             aria-label="Close modal"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-subtle transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           >
             <svg
               className="w-5 h-5"
@@ -155,7 +194,7 @@ export const MonthlyBudgetCreatorModal = ({
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+                className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-xs sm:text-sm"
               >
                 {error}
               </div>
@@ -165,28 +204,30 @@ export const MonthlyBudgetCreatorModal = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <MonthYearPicker
                 label="Start Month"
+                allowEmpty
                 month={startMonth}
                 year={startYear}
                 years={years}
-                onMonthChange={(m) => {
+                onMonthChange={(m: number | ""): void => {
                   setStartMonth(m);
                   setError(null);
                 }}
-                onYearChange={(y) => {
+                onYearChange={(y: number): void => {
                   setStartYear(y);
                   setError(null);
                 }}
               />
               <MonthYearPicker
                 label="End Month"
+                allowEmpty
                 month={endMonth}
                 year={endYear}
                 years={years}
-                onMonthChange={(m) => {
+                onMonthChange={(m: number | ""): void => {
                   setEndMonth(m);
                   setError(null);
                 }}
-                onYearChange={(y) => {
+                onYearChange={(y: number): void => {
                   setEndYear(y);
                   setError(null);
                 }}
@@ -197,7 +238,7 @@ export const MonthlyBudgetCreatorModal = ({
             {bothChosen && !isValidRange && (
               <p
                 role="alert"
-                className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm"
+                className="p-3 rounded-lg bg-warning-soft border border-warning-border text-warning text-xs sm:text-sm"
               >
                 End month must be the same as or after the start month.
               </p>
@@ -207,7 +248,7 @@ export const MonthlyBudgetCreatorModal = ({
             {isValidRange && overlapWarning && (
               <p
                 role="alert"
-                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+                className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-xs sm:text-sm"
               >
                 {overlapWarning}
               </p>
@@ -216,17 +257,21 @@ export const MonthlyBudgetCreatorModal = ({
             {/* Only appears AFTER a valid range is chosen */}
             {isValidRange && (
               <>
-                {months.length > 1 && (
-                  <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
-                    <input
-                      type="checkbox"
+                <div className="flex flex-col gap-2">
+                  <Checkbox
+                    checked={carryOverFromPrevious}
+                    onChange={setCarryOverFromPrevious}
+                    label="Carry over balance from previous budget"
+                  />
+
+                  {months.length > 1 && (
+                    <Checkbox
                       checked={copyFirstToAll}
-                      onChange={(e) => setCopyFirstToAll(e.target.checked)}
-                      className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
+                      onChange={setCopyFirstToAll}
+                      label="Copy first month's budget to all months"
                     />
-                    Copy first month&apos;s budget to all months
-                  </label>
-                )}
+                  )}
+                </div>
 
                 {/* Generated Month Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -239,9 +284,9 @@ export const MonthlyBudgetCreatorModal = ({
                     return (
                       <div
                         key={m.monthKey}
-                        className="p-3.5 rounded-xl border border-sand bg-cream flex flex-col gap-2"
+                        className="p-3.5 rounded-xl border border-border bg-surface-row flex flex-col gap-2"
                       >
-                        <span className="block font-serif text-sm text-ink">
+                        <span className="block text-sm font-medium text-text">
                           {formatMonthKey(m.monthKey)}
                         </span>
                         <input
@@ -249,8 +294,8 @@ export const MonthlyBudgetCreatorModal = ({
                           inputMode="decimal"
                           min="0.01"
                           step="0.01"
-                          placeholder="Budget ($)"
-                          disabled={isLocked}
+                          placeholder={`Budget (${currencyCode})`}
+                          disabled={isLocked || isSubmitting}
                           value={value}
                           aria-label={`Budget for ${formatMonthKey(m.monthKey)}`}
                           onChange={(e) =>
@@ -259,7 +304,7 @@ export const MonthlyBudgetCreatorModal = ({
                               [m.monthKey]: e.target.value,
                             }))
                           }
-                          className="w-full text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink placeholder:text-stone-faint disabled:bg-cream-subtle disabled:text-stone-muted focus:outline-none focus:border-ink transition-colors"
+                          className="w-full text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text placeholder:text-text-faint disabled:bg-surface-subtle disabled:text-text-muted focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors font-mono tabular-nums"
                         />
                       </div>
                     );
@@ -271,20 +316,21 @@ export const MonthlyBudgetCreatorModal = ({
 
           {/* Sticky Footer Actions */}
           {isValidRange && (
-            <div className="px-5 pt-4 pb-safe border-t border-sand bg-ivory flex items-center justify-end gap-3 shrink-0">
+            <div className="px-5 pt-4 pb-safe border-t border-border bg-bar flex items-center justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer"
+                disabled={isSubmitting}
+                className="min-h-11 px-5 py-2.5 rounded-lg text-sm font-medium text-text-muted hover:text-text hover:bg-surface-subtle transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={hasOverlappingMonths}
-                className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
+                disabled={hasOverlappingMonths || isSubmitting}
+                className="min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold bg-accent text-accent-fg hover:bg-accent-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:bg-surface-subtle disabled:text-text-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
-                Create
+                {isSubmitting ? "Creating…" : "Create"}
               </button>
             </div>
           )}
@@ -292,65 +338,8 @@ export const MonthlyBudgetCreatorModal = ({
       </div>
     </div>
   );
-};
 
-interface MonthYearPickerProps {
-  label: string;
-  month: number | "";
-  year: number;
-  years: number[];
-  onMonthChange: (month: number | "") => void;
-  onYearChange: (year: number) => void;
-}
-
-const MonthYearPicker = ({
-  label,
-  month,
-  year,
-  years,
-  onMonthChange,
-  onYearChange,
-}: MonthYearPickerProps) => {
-  const monthSelectId = useId();
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={monthSelectId}
-        className="block text-xs font-medium tracking-wide uppercase text-stone-muted"
-      >
-        {label}
-      </label>
-      <div className="flex gap-2">
-        <select
-          id={monthSelectId}
-          value={month}
-          onChange={(e) =>
-            onMonthChange(e.target.value === "" ? "" : Number(e.target.value))
-          }
-          className="flex-1 min-w-0 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink focus:outline-none focus:border-ink transition-colors"
-        >
-          <option value="">Month...</option>
-          {MONTH_NAMES.map((name, idx) => (
-            <option key={name} value={idx}>
-              {name.slice(0, 3)}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label={`${label} year`}
-          value={year}
-          onChange={(e) => onYearChange(Number(e.target.value))}
-          className="w-28 sm:w-24 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink focus:outline-none focus:border-ink transition-colors"
-        >
-          {years.map((yr) => (
-            <option key={yr} value={yr}>
-              {yr}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
+  return typeof document === "undefined"
+    ? modalContent
+    : createPortal(modalContent, document.body);
 };

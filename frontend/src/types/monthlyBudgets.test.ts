@@ -8,6 +8,7 @@ import {
   buildMonthRange,
   formatMonthKey,
   formatOverlapError,
+  getCurrentLocalDate,
   getOverlappingMonthKeys,
   getRemovedMonthsWithTransactions,
   sortTrackersChronologically,
@@ -181,5 +182,10 @@ describe("monthlyBudgets helpers", () => {
       "dec-2026",
       "jan-2026",
     ]);
+  });
+
+  it("formats the current local date with zero-padded month and day", () => {
+    expect(getCurrentLocalDate(new Date(2026, 3, 5))).toBe("2026-04-05");
+    expect(getCurrentLocalDate(new Date(2026, 11, 30))).toBe("2026-12-30");
   });
 });

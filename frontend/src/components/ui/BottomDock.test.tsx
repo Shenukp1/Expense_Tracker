@@ -6,13 +6,13 @@ import { describe, expect, it, vi } from "vitest";
 import { BottomDock } from "./BottomDock";
 
 describe("BottomDock", () => {
-  it("renders 4 navigation tabs and marks only the active tab as current", async () => {
+  it("renders 4 navigation tabs (Budgets, Transactions, Recurring, Savings) and marks only the active tab as current", async () => {
     const user = userEvent.setup();
     const onTabChange = vi.fn();
 
     const { rerender } = render(
       <BottomDock
-        activeTab="overview"
+        activeTab="budgets"
         onTabChange={onTabChange}
         hasTrackers={false}
         onAddMonthlyBudget={vi.fn()}
@@ -20,21 +20,21 @@ describe("BottomDock", () => {
       />,
     );
 
-    const overview = screen.getByRole("button", { name: "Overview" });
     const budgets = screen.getByRole("button", { name: "Budgets" });
+    const transactions = screen.getByRole("button", { name: "Transactions" });
     const recurring = screen.getByRole("button", { name: "Recurring" });
     const savings = screen.getByRole("button", { name: "Savings" });
 
-    expect(overview).toHaveAttribute("aria-current", "page");
-    expect(budgets).not.toHaveAttribute("aria-current");
+    expect(budgets).toHaveAttribute("aria-current", "page");
+    expect(transactions).not.toHaveAttribute("aria-current");
     expect(recurring).not.toHaveAttribute("aria-current");
     expect(savings).not.toHaveAttribute("aria-current");
 
-    await user.click(budgets);
+    await user.click(transactions);
     await user.click(recurring);
     await user.click(savings);
     expect(onTabChange.mock.calls).toEqual([
-      ["budgets"],
+      ["transactions"],
       ["recurring"],
       ["savings"],
     ]);
@@ -48,7 +48,7 @@ describe("BottomDock", () => {
         onAddTransaction={vi.fn()}
       />,
     );
-    expect(screen.getByRole("button", { name: "Overview" })).not.toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Budgets" })).not.toHaveAttribute(
       "aria-current",
     );
   });

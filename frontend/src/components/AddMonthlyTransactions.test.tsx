@@ -1,8 +1,14 @@
+// The purpose of this file is to test AddMonthlyTransactions and AddTransactionModal
+// flows, including CRUD, month moves, validation, rollover display, and multi-tracker switching.
+
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
+import {
+  MonthlyBudgetTracker,
+  getCurrentLocalDate,
+} from "../types/monthlyBudgets";
 import { AddMonthlyTransactions } from "./AddMonthlyTransactions";
 import { AddTransactionModal } from "./AddTransactionModal";
 
@@ -118,14 +124,14 @@ describe("AddMonthlyTransactions", () => {
       name: "Jan 2027 budget remaining",
     });
     expect(janBar).toHaveAttribute("aria-valuenow", "33");
-    expect(janBar.firstChild).toHaveClass("bg-olive");
+    expect(janBar.firstChild).toHaveClass("bg-positive");
 
     const febBar = screen.getByRole("progressbar", {
       name: "Feb 2027 budget remaining",
     });
     expect(febBar).toHaveAttribute("aria-valuenow", "0");
-    expect(febBar).toHaveClass("bg-terracotta-soft");
-    expect(febBar.firstChild).toHaveClass("bg-terracotta");
+    expect(febBar).toHaveClass("bg-danger-soft");
+    expect(febBar.firstChild).toHaveClass("bg-danger");
 
     // Dec 2026 has no transactions so only Jan 2027 and Feb 2027 render toggles
     expect(
@@ -155,7 +161,7 @@ describe("AddMonthlyTransactions", () => {
     expect(onUpdateSpy).toHaveBeenCalledTimes(1);
     // Automatically expanded
     expect(screen.getByText("Groceries")).toBeInTheDocument();
-    expect(screen.getByText("-$250")).toHaveClass("text-terracotta");
+    expect(screen.getByText("-$250")).toHaveClass("text-danger");
     expect(
       screen.getByRole("progressbar", { name: "Dec 2026 budget remaining" }),
     ).toHaveAttribute("aria-valuenow", "75");
@@ -185,7 +191,7 @@ describe("AddMonthlyTransactions", () => {
 
     expect(screen.getByText("Cashback")).toBeInTheDocument();
     const depositAmount = screen.getByText("+$50");
-    expect(depositAmount).toHaveClass("text-olive");
+    expect(depositAmount).toHaveClass("text-positive");
     expect(
       screen.getByRole("progressbar", { name: "Dec 2026 budget remaining" }),
     ).toHaveAttribute("aria-valuenow", "80");
@@ -263,7 +269,7 @@ describe("AddMonthlyTransactions", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByText("Rent Refund")).toBeInTheDocument();
-    expect(screen.getByText("+$150")).toHaveClass("text-olive");
+    expect(screen.getByText("+$150")).toHaveClass("text-positive");
     expect(
       screen.getByRole("progressbar", { name: "Jan 2027 budget remaining" }),
     ).toHaveAttribute("aria-valuenow", "100");
@@ -281,7 +287,12 @@ describe("AddMonthlyTransactions", () => {
     await user.click(screen.getByRole("button", { name: "Edit Rent" }));
 
     // Move Rent from Jan 2027 to Dec 2026
-    await user.selectOptions(screen.getByLabelText("Month"), "2026-12");
+    await user.click(screen.getByLabelText("Month"));
+    await user.click(
+      within(screen.getByRole("listbox")).getByRole("option", {
+        name: "Dec 2026",
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     // Dec 2026 is auto-expanded and shows Rent (20% remaining)
@@ -387,8 +398,11 @@ describe("AddTransactionModal multi-tracker support", () => {
     const trackerSelect = screen.getByLabelText("Budget Tracker");
     const monthSelect = screen.getByLabelText("Month");
     const nameInput = screen.getByLabelText("Transaction Name");
+    const categorySelect = screen.getByLabelText("Category");
+    const dateInput = screen.getByLabelText("Date");
+    const amountInput = screen.getByLabelText("Amount ($)");
 
-    // Field order: Budget Tracker -> Month -> Transaction Name
+    // Field order: Budget Tracker -> Month -> Transaction Name -> Category -> Date -> Amount ($)
     expect(
       trackerSelect.compareDocumentPosition(monthSelect) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -397,25 +411,50 @@ describe("AddTransactionModal multi-tracker support", () => {
       monthSelect.compareDocumentPosition(nameInput) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-
-    expect(trackerSelect).toHaveValue("tracker-1");
     expect(
-      within(trackerSelect).getByRole("option", {
+      nameInput.compareDocumentPosition(categorySelect) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      categorySelect.compareDocumentPosition(dateInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      dateInput.compareDocumentPosition(amountInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect(trackerSelect).toHaveAttribute("data-value", "tracker-1");
+
+    const today = getCurrentLocalDate();
+    expect(monthSelect).toHaveAttribute("data-value", "2026-12");
+    expect(dateInput).toHaveAttribute("data-value", today);
+
+    await user.click(trackerSelect);
+    const trackerListbox = screen.getByRole("listbox");
+    expect(
+      within(trackerListbox).getByRole("option", {
         name: "Dec 2026 – Feb 2027",
       }),
     ).toBeInTheDocument();
-    expect(
-      within(trackerSelect).getByRole("option", { name: "Mar 2027" }),
-    ).toBeInTheDocument();
+    const secondTrackerOption = within(trackerListbox).getByRole("option", {
+      name: "Mar 2027",
+    });
+    expect(secondTrackerOption).toBeInTheDocument();
 
-    expect(monthSelect).toHaveValue("2026-12");
+    await user.click(secondTrackerOption);
+    expect(trackerSelect).toHaveAttribute("data-value", "tracker-2");
+    expect(monthSelect).toHaveAttribute("data-value", "2027-03");
+    expect(dateInput).toHaveAttribute("data-value", today);
 
-    await user.selectOptions(trackerSelect, "tracker-2");
-    expect(monthSelect).toHaveValue("2027-03");
-    expect(within(monthSelect).getAllByRole("option")).toHaveLength(1);
-    expect(
-      within(monthSelect).getByRole("option", { name: "Mar 2027" }),
-    ).toBeInTheDocument();
+    await user.click(monthSelect);
+    const monthListbox = screen.getByRole("listbox");
+    expect(within(monthListbox).getAllByRole("option")).toHaveLength(1);
+    const marchOption = within(monthListbox).getByRole("option", {
+      name: "Mar 2027",
+    });
+    expect(marchOption).toBeInTheDocument();
+    await user.click(marchOption);
 
     await user.type(screen.getByLabelText("Transaction Name"), "Bonus");
     await user.type(screen.getByLabelText("Amount ($)"), "120");
@@ -428,10 +467,77 @@ describe("AddTransactionModal multi-tracker support", () => {
         amount: 120,
         type: "deposit",
         targetMonthKey: "2027-03",
+        targetMonthAllocationId: undefined,
         targetTrackerId: "tracker-2",
+        occurredOn: today,
+        categoryId: null,
+        notes: null,
       },
       undefined,
     );
+  });
+
+  it("displays rollover details and transaction date, category, and notes", async () => {
+    const user = userEvent.setup();
+    const tracker: MonthlyBudgetTracker = {
+      id: "tracker-roll",
+      startMonthKey: "2026-08",
+      endMonthKey: "2026-08",
+      carryOverFromPrevious: true,
+      months: [
+        {
+          id: "m-aug",
+          monthKey: "2026-08",
+          year: 2026,
+          month: 7,
+          budget: 1000,
+          rolloverIn: 200,
+          effectiveBudget: 1200,
+          totalExpenses: 150,
+          totalDeposits: 0,
+          endingBalance: 1050,
+          transactions: [
+            {
+              id: "tx-aug-1",
+              monthAllocationId: "m-aug",
+              monthKey: "2026-08",
+              categoryId: "cat-1",
+              categoryName: "Groceries",
+              name: "Market Run",
+              amount: 150,
+              type: "expense",
+              occurredOn: "2026-08-04",
+              notes: "Weekly produce",
+            },
+          ],
+        },
+      ],
+    };
+
+    render(
+      <AddMonthlyTransactions
+        isOpen={true}
+        tracker={tracker}
+        categories={[{ id: "cat-1", name: "Groceries", createdAt: "" }]}
+        currencyCode="CAD"
+        onClose={vi.fn()}
+        onUpdateTracker={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("+CA$200 rollover")).toBeInTheDocument();
+    expect(screen.getByText("CA$1,200")).toBeInTheDocument();
+    expect(screen.getByText("CA$1,050 remaining")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Aug 2026 budget remaining" }),
+    ).toHaveAttribute("aria-valuenow", "88");
+
+    await user.click(
+      screen.getByRole("button", { name: "Show transactions (1)" }),
+    );
+    expect(screen.getByText("2026-08-04")).toBeInTheDocument();
+    expect(screen.getByText("Groceries")).toBeInTheDocument();
+    expect(screen.getByText("Weekly produce")).toBeInTheDocument();
   });
 
   it("hides the Budget Tracker selector when only one tracker is provided", () => {
@@ -450,5 +556,33 @@ describe("AddTransactionModal multi-tracker support", () => {
     );
 
     expect(screen.queryByLabelText("Budget Tracker")).toBeNull();
+  });
+
+  it("dismisses the inner transaction modal on Escape before closing Monthly Transactions", async () => {
+    const user = userEvent.setup();
+    const onCloseOuter = vi.fn();
+
+    render(
+      <StatefulWrapper
+        initialTracker={createSampleTracker()}
+        onClose={onCloseOuter}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Add transactions for Dec 2026" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Add Transaction" }),
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Add Transaction" }),
+    ).toBeNull();
+    expect(onCloseOuter).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(onCloseOuter).toHaveBeenCalledTimes(1);
   });
 });

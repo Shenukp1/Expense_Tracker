@@ -5,6 +5,10 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     git-hooks-nix.url = "github:cachix/git-hooks.nix";
+    impeccable-src = {
+      url = "github:pbakaus/impeccable/skill-v4.13.22";
+      flake = false;
+    };
   };
 
   outputs = inputs@{ flake-parts, ... }:

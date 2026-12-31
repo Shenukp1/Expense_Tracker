@@ -26,6 +26,9 @@ cd bugdet_tracker
 
 ### Executing program
 
+It important to mention that the first two options are simply for development and local hosting. Thus, if you
+simply want to run the program, look at **option 3**.
+
 #### Option 1: Local Development with Nix
 
 1. Enter the dev shell:
@@ -68,15 +71,43 @@ cd bugdet_tracker
 
 #### Option 3: Remote Access with Tailscale
 
-1. Build, run, and expose the app over HTTPS on your tailnet:
+Run the app behind an isolated Tailscale sidecar container so your host machine does not run `tailscale serve` or publish port `80`:
+
+1. Create `.env` from the template and fill in your settings:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   - Set strong values for `POSTGRES_PASSWORD` and `INVITE_CODE`.
+   - Keep `COOKIE_SECURE=true` for HTTPS.
+   - Set `TS_AUTHKEY` to an **untagged, non-ephemeral** auth key from **Tailscale Admin Console -> Settings -> Keys**.
+   - Optionally set `TS_HOSTNAME` (defaults to `budget-tracker`).
+
+2. In **Tailscale Admin Console -> DNS**, enable **MagicDNS** and **HTTPS Certificates**.
+
+3. Build and start the database, backend, frontend, and Tailscale sidecar:
 
    ```bash
    ./runTailscale.sh
    ```
 
-2. Open the printed `https://<machine>.<tailnet>.ts.net` URL on your phone (with Tailscale enabled) and use **Add to Home Screen** / **Install app** for PWA mode.
+4. Open the printed `https://<TS_HOSTNAME>.<tailnet>.ts.net` URL on your phone (with Tailscale enabled) and use **Add to Home Screen** / **Install app** for PWA mode.
 
-3. Stop the services and Tailscale Serve:
+5. To share access externally, share **only** the `budget-tracker` container node (never your host) and update **Tailscale Admin Console -> Access Controls** (Tailscale is deny-by-default):
+
+   ```json
+   "grants": [
+     { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+     { "src": ["autogroup:shared"], "dst": ["*"], "ip": ["tcp:443"] }
+   ]
+   ```
+
+   - `autogroup:member`: keeps full access for your own devices (replacing the default `"src": ["*"]`).
+   - `autogroup:shared` + `tcp:443`: allows shared users only HTTPS on machines you explicitly clicked **Share…** on (unshared machines stay invisible).
+   - Pin `"dst"` to `budget-tracker`'s `100.xx.xx.xx` IP (from **Machines**) only if you start sharing more machines. This way, only `budget-tracker` allows shared users to access just the website.
+
+6. Stop the services (preserves `pgdata` and `ts-state` volumes):
 
    ```bash
    ./runTailscale.sh --shutdown
@@ -116,7 +147,7 @@ Run both the frontend and backend test suites in reproducible Docker containers 
    $ docker compose exec backend dotnet backend.dll reset-password <username> <new-password>
    ```
 
-- **Port conflicts**: Ensure ports `80` (HTTP) and `8080` are not in use by other services before running `docker-compose up`.
+- **Port conflicts**: Option 2 (`docker compose up`) uses host port `80` (HTTP), and local dev uses port `8080` for the backend API. Option 3 (`./runTailscale.sh`) publishes no host ports.
 
 ## Documentation
 
