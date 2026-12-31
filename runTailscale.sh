@@ -5,6 +5,8 @@ set -euo pipefail
 # behind an isolated Tailscale sidecar container.
 # TODO(shenukp1) Dec 30, 2026: Eventually, I could make a script that simply downloads everything that is needed. I am thinking docker
 # but I need to look into this
+# TODO(shenukp1) 30, Dec, 2026: Automate this setup and cleanup process directly in runTailscale.sh,
+# prompting the user for any required info (such as POSTGRES_PASSWORD, INVITE_CODE, TS_HOSTNAME, and TS_AUTHKEY).
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="$ROOT_DIR/docker-compose.tailscale.yml"
@@ -41,6 +43,9 @@ read_env_value() {
 
     value="${raw_line#"${key}="}"
 
+    # NOTE(shenukp1) 30, Dec, 2026: Strip one matching pair of outer quotes (`#` removes the prefix, `%` the suffix).
+    # The length >= 2 guard matters because `*` matches zero characters — without it, a lone `"` would match `\"*\"`.
+    # Example: `"my-key"` -> `my-key`, `'my-key'` -> `my-key`, `"` -> `"`, `"abc'` -> `"abc'`.
     if [[ "$value" == \"*\" && ${#value} -ge 2 ]]; then
         value="${value#\"}"
         value="${value%\"}"
