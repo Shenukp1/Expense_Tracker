@@ -16,6 +16,9 @@ Rules for entries:
 
 ## [Unreleased]
 
+### Fixed
+- Fixed `runLocalDevelopment.sh` failing to start Postgres in long worktree paths by disabling the unix socket and connecting over TCP only.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
