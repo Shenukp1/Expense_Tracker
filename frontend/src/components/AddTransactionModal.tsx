@@ -1,7 +1,8 @@
 // The purpose of this file is to render the modal form for creating, editing,
 // moving across months/trackers, or deleting a transaction.
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CurrencyCode } from "../api/auth";
 import type { CategoryDto } from "../api/categories";
 import {
@@ -96,6 +97,7 @@ const AddTransactionForm = ({
   onSubmit,
   onDelete,
 }: Omit<AddTransactionModalProps, "isOpen">) => {
+  const headingId = useId();
   const trackerId = useId();
   const nameId = useId();
   const amountId = useId();
@@ -142,6 +144,17 @@ const AddTransactionForm = ({
   const [notes, setNotes] = useState(initialTransaction?.notes ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isSubmitting) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSubmitting, onClose]);
 
   const isEditing = Boolean(initialTransaction);
 
@@ -233,30 +246,38 @@ const AddTransactionForm = ({
   };
 
   const fieldClasses =
-    "w-full text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink placeholder:text-stone-faint focus:outline-none focus:border-ink transition-colors";
+    "w-full text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text placeholder:text-text-faint focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors";
 
-  return (
-    <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-ink/40 backdrop-blur-[2px] sm:p-4">
-      <div className="bg-ivory w-full sm:max-w-md max-h-[90dvh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-sand shadow-xl flex flex-col overflow-hidden">
+  const modalContent = (
+    <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-[2px] sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        className="bg-surface w-full sm:max-w-md max-h-[90dvh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-border shadow-2xl flex flex-col overflow-hidden animate-surface-in"
+      >
         {/* Mobile drag handle */}
         <div
           className="flex justify-center pt-3 pb-1 sm:hidden shrink-0"
           aria-hidden="true"
         >
-          <div className="w-10 h-1 rounded-full bg-sand-strong" />
+          <div className="w-10 h-1 rounded-full bg-border-strong" />
         </div>
 
         {/* Header */}
-        <div className="px-5 py-4 border-b border-sand flex items-center justify-between gap-3 shrink-0">
-          <h4 className="font-serif text-xl text-ink leading-tight">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3 shrink-0">
+          <h2
+            id={headingId}
+            className="text-lg font-semibold text-text leading-tight"
+          >
             {isEditing ? "Edit Transaction" : "Add Transaction"}
-          </h4>
+          </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close transaction modal"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-subtle transition-colors cursor-pointer shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           >
             <svg
               aria-hidden="true"
@@ -283,7 +304,7 @@ const AddTransactionForm = ({
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-sm"
+                className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-sm"
               >
                 {error}
               </div>
@@ -293,7 +314,7 @@ const AddTransactionForm = ({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor={trackerId}
-                  className="block text-xs font-medium text-stone-muted"
+                  className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
                 >
                   Budget Tracker
                 </label>
@@ -315,7 +336,7 @@ const AddTransactionForm = ({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor={monthId}
-                className="block text-xs font-medium text-stone-muted"
+                className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
               >
                 Month
               </label>
@@ -336,7 +357,7 @@ const AddTransactionForm = ({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor={nameId}
-                className="block text-xs font-medium text-stone-muted"
+                className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
               >
                 Transaction Name
               </label>
@@ -355,7 +376,7 @@ const AddTransactionForm = ({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor={categorySelectId}
-                  className="block text-xs font-medium text-stone-muted"
+                  className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
                 >
                   Category
                 </label>
@@ -377,7 +398,7 @@ const AddTransactionForm = ({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor={dateId}
-                  className="block text-xs font-medium text-stone-muted"
+                  className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
                 >
                   Date
                 </label>
@@ -386,7 +407,7 @@ const AddTransactionForm = ({
                   type="date"
                   value={occurredOn}
                   onChange={(e) => setOccurredOn(e.target.value)}
-                  className={fieldClasses}
+                  className={`${fieldClasses} font-mono tabular-nums`}
                 />
               </div>
             </div>
@@ -394,7 +415,7 @@ const AddTransactionForm = ({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor={amountId}
-                className="block text-xs font-medium text-stone-muted"
+                className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
               >
                 Amount ($)
               </label>
@@ -407,27 +428,27 @@ const AddTransactionForm = ({
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className={fieldClasses}
+                className={`${fieldClasses} font-mono tabular-nums`}
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <span className="block text-xs font-medium text-stone-muted">
+              <span className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted">
                 Transaction Type
               </span>
               <div
                 role="group"
                 aria-label="Transaction Type"
-                className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-cream-subtle border border-sand"
+                className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-field border border-border"
               >
                 <button
                   type="button"
                   aria-pressed={type === "expense"}
                   onClick={() => setType("expense")}
-                  className={`min-h-10 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-10 rounded-md text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text ${
                     type === "expense"
-                      ? "bg-ivory text-terracotta border border-terracotta-border shadow-xs"
-                      : "text-stone-muted hover:text-ink border border-transparent"
+                      ? "bg-danger-soft text-danger border border-danger-border"
+                      : "text-text-muted hover:text-text border border-transparent"
                   }`}
                 >
                   Expense
@@ -436,10 +457,10 @@ const AddTransactionForm = ({
                   type="button"
                   aria-pressed={type === "deposit"}
                   onClick={() => setType("deposit")}
-                  className={`min-h-10 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-10 rounded-md text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text ${
                     type === "deposit"
-                      ? "bg-ivory text-olive border border-olive-border shadow-xs"
-                      : "text-stone-muted hover:text-ink border border-transparent"
+                      ? "bg-positive-soft text-positive border border-positive-border"
+                      : "text-text-muted hover:text-text border border-transparent"
                   }`}
                 >
                   Deposit
@@ -450,7 +471,7 @@ const AddTransactionForm = ({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor={notesId}
-                className="block text-xs font-medium text-stone-muted"
+                className="block font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
               >
                 Notes
               </label>
@@ -467,14 +488,14 @@ const AddTransactionForm = ({
           </div>
 
           {/* Action bar */}
-          <div className="px-5 pt-3 pb-safe bg-ivory border-t border-sand flex items-center justify-between gap-2 shrink-0">
+          <div className="px-5 pt-3 pb-safe bg-bar border-t border-border flex items-center justify-between gap-2 shrink-0">
             <div>
               {isEditing && onDelete && (
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={handleDelete}
-                  className="min-h-11 px-4 py-2.5 text-sm font-medium text-terracotta hover:bg-terracotta-soft rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-11 px-4 py-2.5 text-sm font-medium text-danger hover:bg-danger-soft border border-transparent hover:border-danger-border rounded-lg transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                 >
                   Delete
                 </button>
@@ -485,14 +506,14 @@ const AddTransactionForm = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={onClose}
-                className="min-h-11 px-5 py-2.5 text-sm font-medium text-ink-soft hover:bg-cream-subtle rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                className="min-h-11 px-5 py-2.5 text-sm font-medium text-text-soft hover:bg-surface-subtle rounded-lg transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="min-h-11 px-5 py-2.5 text-sm font-medium text-ivory bg-ink hover:bg-ink-soft rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                className="min-h-11 px-5 py-2.5 text-sm font-semibold text-accent-fg bg-accent hover:bg-accent-hover active:scale-[0.99] rounded-lg transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
               >
                 {isSubmitting ? "Saving…" : isEditing ? "Save" : "Create"}
               </button>
@@ -502,4 +523,8 @@ const AddTransactionForm = ({
       </div>
     </div>
   );
+
+  return typeof document === "undefined"
+    ? modalContent
+    : createPortal(modalContent, document.body);
 };

@@ -10,6 +10,7 @@ import RegisterPage from "./pages/RegisterPage";
 import SavingsPage from "./pages/SavingsPage";
 import SettingsPage from "./pages/SettingsPage";
 import StartPage from "./pages/StartPage";
+import TransactionsPage from "./pages/TransactionsPage";
 
 const BudgetsPage = () => {
   const { user } = useAuth();
@@ -20,10 +21,9 @@ const BudgetsPage = () => {
     isTrackersLoading,
     trackersError,
     refreshTrackers,
+    bumpTransactionsVersion,
     isCreatorOpen,
     setIsCreatorOpen,
-    isQuickTxOpen,
-    setIsQuickTxOpen,
   } = useAppShell();
 
   return (
@@ -35,10 +35,9 @@ const BudgetsPage = () => {
       isLoading={isTrackersLoading}
       loadError={trackersError}
       onRefreshTrackers={refreshTrackers}
+      onDataChanged={bumpTransactionsVersion}
       isCreatorOpen={isCreatorOpen}
       onCreatorOpenChange={setIsCreatorOpen}
-      isQuickTxOpen={isQuickTxOpen}
-      onQuickTxOpenChange={setIsQuickTxOpen}
       currencyCode={user?.currencyCode ?? "USD"}
     />
   );
@@ -54,6 +53,7 @@ export const App = () => {
           <Route element={<AppShell />}>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/budgets" element={<BudgetsPage />} />
+            <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/recurring" element={<RecurringPage />} />
             <Route path="/savings" element={<SavingsPage />} />
             <Route path="/settings" element={<SettingsPage />} />

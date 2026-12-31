@@ -109,8 +109,8 @@ describe("MonthlyBudgetTrackerCard", () => {
     expect(progressBar).toHaveAttribute("aria-valuemin", "0");
     expect(progressBar).toHaveAttribute("aria-valuemax", "100");
     expect(progressBar).toHaveStyle({ width: "87%" });
-    expect(progressBar.className).toContain("bg-olive");
-    expect(progressBar.className).not.toContain("bg-terracotta");
+    expect(progressBar.className).toContain("bg-positive");
+    expect(progressBar.className).not.toContain("bg-danger");
   });
 
   it("handles over-budget state with terracotta track, 0% remaining bar, and error text", () => {
@@ -143,14 +143,14 @@ describe("MonthlyBudgetTrackerCard", () => {
     expect(screen.getByText("$500")).toBeInTheDocument();
     expect(screen.getByText("$700.25")).toBeInTheDocument();
     const remainingText = screen.getByText("-$200.25 left");
-    expect(remainingText.parentElement?.className).toContain("text-terracotta");
+    expect(remainingText.parentElement?.className).toContain("text-danger");
 
     const progressBar = screen.getByRole("progressbar");
     expect(progressBar).toHaveAttribute("aria-valuenow", "0");
     expect(progressBar).toHaveStyle({ width: "0%" });
-    expect(progressBar.className).toContain("bg-terracotta");
+    expect(progressBar.className).toContain("bg-danger");
     expect(progressBar.parentElement?.className).toContain(
-      "bg-terracotta-soft",
+      "bg-danger-soft",
     );
   });
 
@@ -223,10 +223,10 @@ describe("MonthlyBudgetTrackerCard", () => {
     });
     expect(progressBar).toHaveAttribute("aria-valuenow", "100");
     expect(progressBar).toHaveStyle({ width: "100%" });
-    expect(progressBar.className).toContain("bg-olive");
+    expect(progressBar.className).toContain("bg-positive");
   });
 
-  it("opens transactions on card click/keyboard and isolates Edit button", async () => {
+  it("opens transactions on View button or card click/keyboard and isolates Edit button", async () => {
     const user = userEvent.setup();
     const tracker = createMultiMonthTracker();
     const onEdit = vi.fn();
@@ -240,26 +240,37 @@ describe("MonthlyBudgetTrackerCard", () => {
       />,
     );
 
+    const viewButton = screen.getByRole("button", { name: "View" });
+    expect(viewButton).toHaveClass(
+      "opacity-100",
+      "sm:opacity-0",
+      "sm:group-hover:opacity-100",
+    );
+    await user.click(viewButton);
+    expect(onAddTransactions).toHaveBeenCalledTimes(1);
+    expect(onAddTransactions).toHaveBeenCalledWith(tracker);
+    expect(onEdit).not.toHaveBeenCalled();
+
     const editButton = screen.getByRole("button", { name: "Edit" });
     await user.click(editButton);
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledWith(tracker);
-    expect(onAddTransactions).not.toHaveBeenCalled();
+    expect(onAddTransactions).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(editButton, { key: "Enter" });
-    expect(onAddTransactions).not.toHaveBeenCalled();
+    expect(onAddTransactions).toHaveBeenCalledTimes(1);
 
     const card = screen.getByRole("article");
     await user.click(card);
-    expect(onAddTransactions).toHaveBeenCalledTimes(1);
+    expect(onAddTransactions).toHaveBeenCalledTimes(2);
     expect(onAddTransactions).toHaveBeenCalledWith(tracker);
 
     card.focus();
     await user.keyboard("{Enter}");
-    expect(onAddTransactions).toHaveBeenCalledTimes(2);
+    expect(onAddTransactions).toHaveBeenCalledTimes(3);
 
     await user.keyboard(" ");
-    expect(onAddTransactions).toHaveBeenCalledTimes(3);
+    expect(onAddTransactions).toHaveBeenCalledTimes(4);
   });
 
   it("displays positive and negative rollover badges, effective budget, and CAD currency", () => {
@@ -295,7 +306,7 @@ describe("MonthlyBudgetTrackerCard", () => {
 
     expect(screen.getByText("CA$1,250")).toBeInTheDocument();
     expect(screen.getByText("effective budget")).toBeInTheDocument();
-    expect(screen.getByText("+CA$250 rollover")).toHaveClass("text-olive");
+    expect(screen.getByText("+CA$250 rollover")).toHaveClass("text-positive");
     expect(screen.getByText("CA$1,000 base")).toBeInTheDocument();
     expect(screen.getByText("CA$1,050 left")).toBeInTheDocument();
     expect(screen.getByText("84%")).toBeInTheDocument();
@@ -334,16 +345,16 @@ describe("MonthlyBudgetTrackerCard", () => {
     );
 
     expect(screen.getByText("$500")).toBeInTheDocument();
-    expect(screen.getByText("-$300 rollover")).toHaveClass("text-terracotta");
+    expect(screen.getByText("-$300 rollover")).toHaveClass("text-danger");
     expect(screen.getByText("$800 base")).toBeInTheDocument();
     expect(screen.getByText("-$100 left").parentElement).toHaveClass(
-      "text-terracotta",
+      "text-danger",
     );
     expect(screen.getByText("0%")).toBeInTheDocument();
     const deficitBar = screen.getByRole("progressbar", {
       name: "Overall budget remaining",
     });
     expect(deficitBar).toHaveAttribute("aria-valuenow", "0");
-    expect(deficitBar.parentElement?.className).toContain("bg-terracotta-soft");
+    expect(deficitBar.parentElement?.className).toContain("bg-danger-soft");
   });
 });

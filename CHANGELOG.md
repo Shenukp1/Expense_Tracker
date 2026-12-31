@@ -23,9 +23,14 @@ Rules for entries:
 - Tracker and transaction CRUD APIs (`/api/trackers`, `/api/transactions`) with PostgreSQL overlap conflict messages (`409`), deletion/shrink guardrails (`409`), and keyword/category/type/date search filters.
 - Unit and PostgreSQL integration tests for rollover calculation, overlap conflicts, guardrails, transaction search, and cross-user isolation.
 - Frontend API clients (`trackers.ts`, `categories.ts`), `carryOverFromPrevious` controls, inline tracker deletion confirmation, transaction date/category/notes fields, rollover badges, and `TransactionSearchPanel`.
+- Pinned `pbakaus/impeccable` (`0.1.57` engine + `skill-v4.13.22`) and Linux Chromium in Nix (`nix/impeccable.nix`, `flake.nix`, `nix/cs-ts-env.nix`), plus `docs/PRODUCT.md` and `docs/DESIGN.md`.
+- Dedicated `/transactions` ledger page (`TransactionsPage`) with header `+ Add Transaction` button, empty state guiding users to create a budget tracker, and shared `AppShell` transaction sync.
+- Domain `GLOSSARY.md` and ADRs (`docs/adr/0001-bottom-dock-navigation-and-overview-header.md`, `docs/adr/0002-transactions-page-and-tracker-modal-boundary.md`).
 
 ### Changed
-- Connected `AppShell`, `StartPage`, and `MonthlyBudgetsSection` to the backend API using the authenticated user's `currencyCode` formatting.
+- Connected `AppShell`, `StartPage`, `TransactionsPage`, and `MonthlyBudgetsSection` to the backend API using the authenticated user's `currencyCode` formatting.
+- Redesigned the active frontend into the Warm Obsidian dark theme with self-hosted `Sora` and `JetBrains Mono` fonts, explicit `Over budget` badges, and accessible modal/dialog transitions while preserving all existing behavior.
+- Moved transaction search off `/budgets` onto `/transactions`, restored and polished the Warm Obsidian centered `+` bottom dock (`Budgets`, `Transactions`, `+`, `Recurring`, `Savings`) with concentric pill padding, balanced mobile safe-area padding, a unified Quick Add popover, and `Overview` in the top header, opened global `+ → Add Transaction` in place, moved `+ Add Budget Tracker` into the `Monthly Budgets.` header, added a hover-reveal `View` button beside `Edit` on tracker cards, and kept `[person] [username] [currency]` visible in the header account chip on all screen sizes.
 
 ## [0.2.0] - 2026-12-30
 

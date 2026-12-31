@@ -29,3 +29,9 @@ dist-ssr/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated Nix symlink for Impeccable skill
+.agent/skills/impeccable
+
+# Impeccable local state and generated artifacts
+.impeccable/

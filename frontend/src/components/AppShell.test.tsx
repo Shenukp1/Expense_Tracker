@@ -1,6 +1,6 @@
-// The purpose of this file is to test AppShell auth redirects, offline banner updates, dock navigation, and Settings logout actions.
+// The purpose of this file is to test AppShell auth redirects, offline banner updates, top-header Overview and username chip, centered dock navigation, in-place quick-add transaction modal, and Settings logout actions.
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +26,7 @@ const renderShell = (initialPath = "/") =>
           <Route element={<AppShell />}>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/budgets" element={<div>Budgets Route</div>} />
+            <Route path="/transactions" element={<div>Transactions Route</div>} />
             <Route path="/recurring" element={<RecurringPage />} />
             <Route path="/savings" element={<SavingsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
@@ -110,7 +111,7 @@ describe("AppShell", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("navigates across routes, highlights active dock tab, and logs out from Settings", async () => {
+  it("navigates via top-header Overview and 4-tab bottom dock, displays username and currency in header, and logs out from Settings", async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetchByUrl({
       "/api/auth/me": () =>
@@ -123,10 +124,26 @@ describe("AppShell", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Overview." }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute(
+    const overviewLink = screen.getByRole("link", { name: "Overview" });
+    expect(overviewLink).toHaveAttribute("aria-current", "page");
+
+    const accountLink = screen.getByRole("link", { name: "Account settings" });
+    expect(within(accountLink).getByText("alex")).toBeInTheDocument();
+    expect(within(accountLink).getByText("CAD")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Budgets" }));
+    expect(screen.getByText("Budgets Route")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Budgets" })).toHaveAttribute(
       "aria-current",
       "page",
     );
+    expect(overviewLink).not.toHaveAttribute("aria-current");
+
+    await user.click(screen.getByRole("button", { name: "Transactions" }));
+    expect(screen.getByText("Transactions Route")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Transactions" }),
+    ).toHaveAttribute("aria-current", "page");
 
     await user.click(screen.getByRole("button", { name: "Recurring" }));
     expect(
@@ -146,14 +163,19 @@ describe("AppShell", () => {
       "page",
     );
 
-    await user.click(screen.getByRole("link", { name: "Account settings" }));
+    await user.click(overviewLink);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Overview." }),
+    ).toBeInTheDocument();
+
+    await user.click(accountLink);
     expect(
       screen.getByRole("heading", { level: 1, name: "Settings." }),
     ).toBeInTheDocument();
-    expect(screen.getByText("alex", { selector: "span.font-serif" })).toBeInTheDocument();
-    expect(screen.getByText("CAD")).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByText("alex")).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByText("CAD")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Overview" }),
+      screen.getByRole("button", { name: "Budgets" }),
     ).not.toHaveAttribute("aria-current");
 
     await user.click(screen.getByRole("button", { name: "Log Out" }));
@@ -164,6 +186,75 @@ describe("AppShell", () => {
         expect.objectContaining({ method: "POST", credentials: "include" }),
       );
     });
+  });
+
+  it("opens Add Transaction modal in place from the quick-add dock without changing routes", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (url === "/api/auth/me") {
+        return Promise.resolve(
+          mockJsonResponse({ id: "u1", username: "alex", currencyCode: "USD" }),
+        );
+      }
+      if (url === "/api/trackers" && method === "GET") {
+        return Promise.resolve(
+          mockJsonResponse([
+            {
+              id: "t1",
+              startMonthKey: "2026-08",
+              endMonthKey: "2026-08",
+              carryOverFromPrevious: true,
+              months: [
+                {
+                  id: "m1",
+                  monthKey: "2026-08",
+                  year: 2026,
+                  month: 7,
+                  budget: 1000,
+                  transactions: [],
+                },
+              ],
+            },
+          ]),
+        );
+      }
+      if (url === "/api/categories") {
+        return Promise.resolve(mockJsonResponse([]));
+      }
+      if (url === "/api/transactions" && method === "POST") {
+        return Promise.resolve(
+          mockJsonResponse({ id: "tx-new", name: "Snack" }, 201),
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderShell("/savings");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Savings." }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Open quick add menu" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Add Transaction" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Add Transaction" });
+    await user.type(within(dialog).getByLabelText("Transaction Name"), "Snack");
+    await user.type(within(dialog).getByLabelText("Amount ($)"), "5");
+    await user.click(within(dialog).getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Add Transaction" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Savings." }),
+    ).toBeInTheDocument();
   });
 
   it("supports Log Out All Devices from Settings", async () => {

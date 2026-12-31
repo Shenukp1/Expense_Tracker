@@ -34,6 +34,7 @@ Follow Google's C# Style Guide where it improves clarity without fighting repo t
 - **No margins — use padding only**: Never use margins anywhere in this project. Use padding instead.
   - Do **not** use CSS `margin` or `margin-*` properties, inline `margin*` styles, or Tailwind margin utilities (`m-*`, `mx-*`, `my-*`, `mt-*`, `mr-*`, `mb-*`, `ml-*`, `ms-*`, `me-*`, `-m*`, or margin-based `space-x-*` / `space-y-*`).
   - Use CSS `padding` / `padding-*` properties or Tailwind padding utilities (`p-*`, `px-*`, `py-*`, `pt-*`, `pr-*`, `pb-*`, `pl-*`, `ps-*`, `pe-*`) for spacing.
+- **Use Impeccable for UI changes**: Follow `docs/DESIGN.md` and `docs/PRODUCT.md` (via `.agent/skills/impeccable`) when building or editing UI, and verify with `nix develop --command impeccable detect frontend/src` (plus `impeccable detect http://localhost:5173/<route>` when the dev server is running).
 
 ## Code Comments
 

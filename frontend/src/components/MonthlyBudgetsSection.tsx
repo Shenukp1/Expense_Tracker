@@ -38,6 +38,7 @@ export interface MonthlyBudgetsSectionProps {
   loadError?: string | null;
   onRefreshTrackers?: () => Promise<void>;
   onDataChanged?: () => void;
+  hideHeaderAction?: boolean;
   isCreatorOpen?: boolean;
   onCreatorOpenChange?: (open: boolean) => void;
   isQuickAddTransactionOpen?: boolean;
@@ -53,6 +54,7 @@ export const MonthlyBudgetsSection = ({
   loadError = null,
   onRefreshTrackers,
   onDataChanged,
+  hideHeaderAction = false,
   isCreatorOpen: controlledCreatorOpen,
   onCreatorOpenChange,
   isQuickAddTransactionOpen: controlledQuickAddOpen,
@@ -182,14 +184,14 @@ export const MonthlyBudgetsSection = ({
       {loadError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"
+          className="p-3.5 rounded-xl bg-danger-soft border border-danger-border text-danger text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"
         >
           <span>{loadError}</span>
           {onRefreshTrackers && (
             <button
               type="button"
               onClick={() => void onRefreshTrackers().catch(() => undefined)}
-              className="min-h-9 px-3.5 py-1 text-xs font-medium bg-ivory text-terracotta border border-terracotta-border rounded-full hover:bg-cream transition-colors cursor-pointer"
+              className="min-h-9 px-3.5 py-1 text-xs font-medium bg-surface text-danger border border-danger-border rounded-lg hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
             >
               Retry
             </button>
@@ -198,42 +200,61 @@ export const MonthlyBudgetsSection = ({
       )}
 
       {isLoading && sortedTrackers.length === 0 ? (
-        <div
-          role="status"
-          className="bg-ivory border border-sand rounded-2xl p-8 text-center"
-        >
-          <p className="font-serif italic text-sm text-stone-muted">
-            Loading monthly budgets…
-          </p>
+        <div role="status" className="flex flex-col gap-4">
+          <span className="sr-only">Loading monthly budgets…</span>
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 gap-4"
+            aria-hidden="true"
+          >
+            {[0, 1].map((slot) => (
+              <div
+                key={slot}
+                className="bg-surface border border-border rounded-xl p-5 flex flex-col gap-4 animate-pulse"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="h-3.5 w-32 rounded-md bg-surface-subtle" />
+                  <div className="h-9 w-14 rounded-lg bg-surface-subtle" />
+                </div>
+                <div className="h-9 w-40 rounded-md bg-surface-subtle" />
+                <div className="h-2 w-full rounded-full bg-surface-subtle" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-3 w-20 rounded-md bg-surface-subtle" />
+                  <div className="h-3 w-24 rounded-md bg-surface-subtle" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : sortedTrackers.length === 0 ? (
-        <div className="bg-ivory border border-sand rounded-2xl p-8 text-center flex flex-col items-center gap-4">
-          <p className="text-sm text-stone-muted max-w-sm">
+        <div className="bg-surface border border-border rounded-xl p-8 text-center flex flex-col items-center gap-4">
+          <p className="text-sm text-text-muted max-w-sm">
             No monthly budget trackers yet. Create one to plan your spending
             horizon across one or more months.
           </p>
           <button
             type="button"
             onClick={() => setCreatorOpen(true)}
-            className="min-h-11 px-5 py-2.5 bg-ink hover:bg-ink-soft text-ivory text-sm font-medium rounded-full transition-colors cursor-pointer"
+            className="min-h-11 px-5 py-2.5 bg-accent hover:bg-accent-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text text-accent-fg text-sm font-semibold rounded-lg transition-colors cursor-pointer"
           >
             + Add Budget Tracker
           </button>
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <span className="uppercase tracking-widest text-[11px] font-medium text-stone-muted">
-              Active trackers
-            </span>
-            <button
-              type="button"
-              onClick={() => setCreatorOpen(true)}
-              className="min-h-10 px-4 py-1.5 text-xs font-medium text-ink-soft bg-ivory hover:bg-cream-subtle border border-sand rounded-full transition-colors cursor-pointer shrink-0"
-            >
-              + Add Budget Tracker
-            </button>
-          </div>
+          {!hideHeaderAction && (
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-mono uppercase tracking-widest text-xs font-medium text-text-muted">
+                Active trackers
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCreatorOpen(true)}
+                className="min-h-10 px-4 py-1.5 text-xs font-medium text-text bg-surface-subtle hover:bg-border/60 active:scale-[0.99] border border-border-strong rounded-lg transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+              >
+                + Add Budget Tracker
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {sortedTrackers.map((tracker) => (
               <MonthlyBudgetTrackerCard

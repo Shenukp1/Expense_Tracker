@@ -121,27 +121,36 @@ export const TransactionSearchPanel = ({
   };
 
   const fieldClasses =
-    "w-full text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink placeholder:text-stone-faint focus:outline-none focus:border-ink transition-colors";
+    "w-full text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text placeholder:text-text-faint focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors";
 
   return (
     <section
       aria-label="Search transactions"
-      className="bg-ivory border border-sand rounded-2xl p-5 flex flex-col gap-4"
+      className="bg-surface border border-border rounded-xl p-5 flex flex-col gap-4"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <span className="uppercase tracking-widest text-[11px] font-medium text-stone-muted">
-            Search & Filter
-          </span>
-          <h2 className="font-serif text-xl text-ink tracking-tight">
-            Transactions
-          </h2>
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <h2 className="text-lg font-semibold text-text tracking-tight">
+              Transactions
+            </h2>
+            {!isLoading && results.length > 0 && (
+              <span className="font-mono text-xs text-text-muted tabular-nums">
+                {results.length === 1
+                  ? "1 transaction"
+                  : `${results.length} transactions`}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-text-muted">
+            Filter by keyword, category, type, or date
+          </p>
         </div>
         {hasActiveFilters && (
           <button
             type="button"
             onClick={handleClear}
-            className="min-h-10 px-3.5 py-1.5 text-xs font-medium text-ink-soft bg-cream hover:bg-cream-subtle border border-sand rounded-full transition-colors cursor-pointer shrink-0"
+            className="min-h-10 px-3.5 py-1.5 text-xs font-medium text-text-soft bg-surface-subtle hover:bg-border/60 border border-border-strong rounded-lg transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           >
             Clear Filters
           </button>
@@ -159,7 +168,7 @@ export const TransactionSearchPanel = ({
           <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-1">
             <label
               htmlFor={queryId}
-              className="text-xs font-medium text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               Keyword
             </label>
@@ -176,7 +185,7 @@ export const TransactionSearchPanel = ({
           <div className="flex flex-col gap-1">
             <label
               htmlFor={categoryIdField}
-              className="text-xs font-medium text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               Category
             </label>
@@ -198,7 +207,7 @@ export const TransactionSearchPanel = ({
           <div className="flex flex-col gap-1">
             <label
               htmlFor={typeId}
-              className="text-xs font-medium text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               Type
             </label>
@@ -217,7 +226,7 @@ export const TransactionSearchPanel = ({
           <div className="flex flex-col gap-1">
             <label
               htmlFor={fromId}
-              className="text-xs font-medium text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               From Date
             </label>
@@ -226,14 +235,14 @@ export const TransactionSearchPanel = ({
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              className={fieldClasses}
+              className={`${fieldClasses} font-mono tabular-nums`}
             />
           </div>
 
           <div className="flex flex-col gap-1">
             <label
               htmlFor={toId}
-              className="text-xs font-medium text-stone-muted"
+              className="font-mono text-[11px] font-medium uppercase tracking-wider text-text-muted"
             >
               To Date
             </label>
@@ -242,14 +251,14 @@ export const TransactionSearchPanel = ({
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              className={fieldClasses}
+              className={`${fieldClasses} font-mono tabular-nums`}
             />
           </div>
 
-          <div className="flex items-end">
+          <div className="flex items-end sm:col-span-2 lg:col-span-1">
             <button
               type="submit"
-              className="w-full min-h-11 px-4 py-2.5 text-sm font-medium text-ivory bg-ink hover:bg-ink-soft rounded-full transition-colors cursor-pointer"
+              className="w-full min-h-11 px-4 py-2.5 text-sm font-semibold text-accent-fg bg-accent hover:bg-accent-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text rounded-lg transition-colors cursor-pointer"
             >
               Search
             </button>
@@ -260,69 +269,66 @@ export const TransactionSearchPanel = ({
       {error && (
         <div
           role="alert"
-          className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+          className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-xs sm:text-sm"
         >
           {error}
         </div>
       )}
 
       {isLoading ? (
-        <p role="status" className="text-xs sm:text-sm text-stone-muted py-2">
+        <p role="status" className="text-xs sm:text-sm text-text-muted py-2">
           Searching transactions…
         </p>
       ) : results.length === 0 ? (
-        <p className="text-xs sm:text-sm text-stone-muted py-2">
+        <p className="text-xs sm:text-sm text-text-muted py-2">
           {hasActiveFilters
             ? "No transactions match these filters."
             : "No transactions recorded yet."}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          <span className="text-xs text-stone-muted">
-            {results.length === 1
-              ? "1 transaction"
-              : `${results.length} transactions`}
-          </span>
-          <ul className="rounded-xl border border-sand bg-white divide-y divide-sand overflow-hidden">
+          <ul className="rounded-xl border border-border bg-surface-row divide-y divide-border overflow-hidden">
             {results.map((tx) => {
               const isDeposit = tx.type === "deposit";
               return (
                 <li
                   key={tx.id}
-                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-surface-subtle/50 transition-colors"
                 >
                   <div className="flex flex-col gap-1 min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         aria-hidden="true"
                         className={`w-2 h-2 rounded-full shrink-0 ${
-                          isDeposit ? "bg-olive" : "bg-terracotta"
+                          isDeposit ? "bg-positive" : "bg-danger"
                         }`}
                       />
-                      <span className="text-sm font-medium text-ink truncate">
+                      <span className="text-sm font-medium text-text truncate">
                         {tx.name}
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-muted pl-4">
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs text-text-muted pl-4 tabular-nums">
                       {tx.occurredOn && <span>{tx.occurredOn}</span>}
                       {tx.monthKey && (
                         <span>{formatMonthKey(tx.monthKey)}</span>
                       )}
                       {tx.categoryName && (
-                        <span className="rounded-full bg-cream-subtle border border-sand px-2 py-0.5 text-ink-soft">
+                        <span className="font-sans rounded-md bg-surface-subtle border border-border px-2 py-0.5 text-accent-text">
                           {tx.categoryName}
                         </span>
                       )}
                       {tx.notes && (
-                        <span className="truncate max-w-64">{tx.notes}</span>
+                        <span className="font-sans truncate max-w-64">
+                          {tx.notes}
+                        </span>
                       )}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-2 pl-4 sm:pl-0 shrink-0">
                     <span
-                      className={`font-serif text-base ${
-                        isDeposit ? "text-olive" : "text-terracotta"
+                      className={`font-mono text-sm font-medium tabular-nums pr-1 ${
+                        isDeposit ? "text-positive" : "text-danger"
                       }`}
                     >
                       {isDeposit
@@ -333,7 +339,7 @@ export const TransactionSearchPanel = ({
                       <button
                         type="button"
                         onClick={() => onEditTransaction(tx)}
-                        className="min-h-9 px-3 py-1 text-xs font-medium text-ink-soft bg-cream hover:bg-cream-subtle border border-sand rounded-full transition-colors cursor-pointer"
+                        className="min-h-11 sm:min-h-10 px-3.5 py-1.5 text-xs font-medium text-text-soft bg-surface-subtle hover:bg-border/60 border border-border-strong rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                       >
                         Edit
                       </button>
@@ -343,7 +349,7 @@ export const TransactionSearchPanel = ({
                         type="button"
                         disabled={deletingId === tx.id}
                         onClick={() => void handleDelete(tx)}
-                        className="min-h-9 px-3 py-1 text-xs font-medium text-terracotta hover:bg-terracotta-soft border border-transparent hover:border-terracotta-border rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                        className="min-h-11 sm:min-h-10 px-3.5 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft border border-transparent hover:border-danger-border rounded-lg transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                       >
                         Delete
                       </button>

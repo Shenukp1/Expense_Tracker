@@ -267,8 +267,11 @@ describe("StartPage", () => {
       await screen.findByText("1 active tracker · $2,000 budgeted"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: "Search transactions" }),
+      screen.getByRole("button", { name: "+ Add Budget Tracker" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Search transactions" }),
+    ).not.toBeInTheDocument();
 
     // Create second tracker (Feb–Mar year: $1,500 + $1,700 = $3,200)
     await user.click(
@@ -325,6 +328,9 @@ describe("StartPage", () => {
     expect(within(secondCard).getByText("$5,200")).toBeInTheDocument();
     expect(within(secondCard).getByText("$500")).toBeInTheDocument();
     expect(within(secondCard).getByText("$4,700 left")).toBeInTheDocument();
+
+    // Switching to the Transactions dock tab shows the searchable ledger with Train Ticket
+    await user.click(screen.getByRole("button", { name: "Transactions" }));
     expect(
       await within(
         screen.getByRole("region", { name: "Search transactions" }),

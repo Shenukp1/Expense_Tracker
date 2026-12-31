@@ -345,14 +345,14 @@ describe("MonthlyBudgetEditorModal", () => {
     }
 
     expect(screen.getByText("1 transaction")).toHaveClass(
-      "bg-olive-soft",
-      "text-olive",
-      "border-olive-border",
+      "bg-positive-soft",
+      "text-positive",
+      "border-positive-border",
     );
     expect(screen.getByText("2 transactions")).toHaveClass(
-      "bg-olive-soft",
-      "text-olive",
-      "border-olive-border",
+      "bg-positive-soft",
+      "text-positive",
+      "border-positive-border",
     );
 
     expect(screen.getByRole("button", { name: "Close modal" })).toHaveClass(

@@ -90,63 +90,85 @@ export const MonthlyBudgetTrackerCard = ({
   return (
     <article
       tabIndex={0}
+      aria-label={`View transactions for ${rangeLabel}`}
       onClick={() => onAddTransactions(tracker)}
       onKeyDown={handleCardKeyDown}
-      className="bg-ivory border border-sand hover:border-sand-strong rounded-2xl p-5 flex flex-col gap-4 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+      className="group bg-surface border border-border hover:border-border-strong rounded-xl p-5 flex flex-col gap-4 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 uppercase tracking-widest text-[11px] font-medium text-stone-muted">
+        <div className="flex flex-wrap items-center gap-1.5 font-mono uppercase tracking-wider text-xs text-text-muted">
           <span>{rangeLabel}</span>
           <span aria-hidden="true">·</span>
           <span>{monthCountLabel}</span>
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit(tracker);
-          }}
-          className="min-h-10 px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-cream-subtle rounded-full border border-sand transition-colors cursor-pointer shrink-0"
-        >
-          Edit
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddTransactions(tracker);
+            }}
+            className="min-h-10 px-3 py-1.5 text-xs font-semibold text-accent-text bg-accent-soft hover:bg-accent hover:text-accent-fg rounded-lg border border-accent-border transition-all duration-150 cursor-pointer shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+          >
+            View
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(tracker);
+            }}
+            className="min-h-10 px-3 py-1.5 text-xs font-medium text-text-soft bg-surface-subtle hover:bg-border/60 rounded-lg border border-border-strong transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+          >
+            Edit
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="font-serif text-3xl sm:text-4xl text-ink tracking-tight">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <span className="font-mono text-3xl sm:text-4xl font-semibold text-text tracking-tight tabular-nums">
             {formatCurrency(
               hasRollover ? effectiveBudget : totalBaseBudget,
               currencyCode,
             )}
           </span>
-          <span className="text-xs text-stone-muted">
+          <span className="text-xs text-text-muted">
             {hasRollover ? "effective budget" : "total budget"}
           </span>
         </div>
-        {hasRollover && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                startingRollover > 0
-                  ? "bg-olive-soft border-olive-border text-olive"
-                  : "bg-terracotta-soft border-terracotta-border text-terracotta"
-              }`}
-            >
-              {rolloverLabel}
-            </span>
-            <span className="text-stone-muted">
-              {formatCurrency(totalBaseBudget, currencyCode)} base
-            </span>
+        {(hasRollover || isOverBudget) && (
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
+            {hasRollover && (
+              <>
+                <span
+                  className={`inline-flex items-center rounded-md border px-2 py-0.5 font-medium ${
+                    startingRollover > 0
+                      ? "bg-positive-soft border-positive-border text-positive"
+                      : "bg-danger-soft border-danger-border text-danger"
+                  }`}
+                >
+                  {rolloverLabel}
+                </span>
+                <span className="text-text-muted">
+                  {formatCurrency(totalBaseBudget, currencyCode)} base
+                </span>
+              </>
+            )}
+            {isOverBudget && (
+              <span className="inline-flex items-center rounded-md border px-2 py-0.5 font-medium bg-danger-soft border-danger-border text-danger">
+                Over budget
+              </span>
+            )}
           </div>
         )}
       </div>
 
       <div
-        className={`w-full rounded-full h-1.5 overflow-hidden ${
+        className={`w-full rounded-full h-2 overflow-hidden ${
           isOverBudget
-            ? "bg-terracotta-soft ring-1 ring-inset ring-terracotta-border"
-            : "bg-cream-subtle"
+            ? "bg-danger-soft ring-1 ring-inset ring-danger-border"
+            : "bg-surface-subtle border border-border"
         }`}
       >
         <div
@@ -155,16 +177,16 @@ export const MonthlyBudgetTrackerCard = ({
           aria-valuenow={percentRemaining}
           aria-valuemin={0}
           aria-valuemax={100}
-          className={`h-1.5 rounded-full transition-all ${
-            isOverBudget ? "bg-terracotta" : "bg-olive"
+          className={`h-full rounded-full transition-all ${
+            isOverBudget ? "bg-danger" : "bg-positive"
           }`}
           style={{ width: `${percentRemaining}%` }}
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="text-stone-muted">
-          <span className="font-medium text-ink-soft">
+      <div className="flex items-center justify-between gap-2 font-mono text-xs tabular-nums">
+        <span className="text-text-muted">
+          <span className="font-medium text-text-soft">
             {formatCurrency(netUsed, currencyCode)}
           </span>{" "}
           used
@@ -172,8 +194,8 @@ export const MonthlyBudgetTrackerCard = ({
         <span
           className={
             isOverBudget
-              ? "font-medium text-terracotta"
-              : "font-medium text-olive"
+              ? "font-medium text-danger"
+              : "font-medium text-positive"
           }
         >
           <span>{formatCurrency(remaining, currencyCode)} left</span> ·{" "}

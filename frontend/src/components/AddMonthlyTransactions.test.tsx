@@ -124,14 +124,14 @@ describe("AddMonthlyTransactions", () => {
       name: "Jan 2027 budget remaining",
     });
     expect(janBar).toHaveAttribute("aria-valuenow", "33");
-    expect(janBar.firstChild).toHaveClass("bg-olive");
+    expect(janBar.firstChild).toHaveClass("bg-positive");
 
     const febBar = screen.getByRole("progressbar", {
       name: "Feb 2027 budget remaining",
     });
     expect(febBar).toHaveAttribute("aria-valuenow", "0");
-    expect(febBar).toHaveClass("bg-terracotta-soft");
-    expect(febBar.firstChild).toHaveClass("bg-terracotta");
+    expect(febBar).toHaveClass("bg-danger-soft");
+    expect(febBar.firstChild).toHaveClass("bg-danger");
 
     // Dec 2026 has no transactions so only Jan 2027 and Feb 2027 render toggles
     expect(
@@ -161,7 +161,7 @@ describe("AddMonthlyTransactions", () => {
     expect(onUpdateSpy).toHaveBeenCalledTimes(1);
     // Automatically expanded
     expect(screen.getByText("Groceries")).toBeInTheDocument();
-    expect(screen.getByText("-$250")).toHaveClass("text-terracotta");
+    expect(screen.getByText("-$250")).toHaveClass("text-danger");
     expect(
       screen.getByRole("progressbar", { name: "Dec 2026 budget remaining" }),
     ).toHaveAttribute("aria-valuenow", "75");
@@ -191,7 +191,7 @@ describe("AddMonthlyTransactions", () => {
 
     expect(screen.getByText("Cashback")).toBeInTheDocument();
     const depositAmount = screen.getByText("+$50");
-    expect(depositAmount).toHaveClass("text-olive");
+    expect(depositAmount).toHaveClass("text-positive");
     expect(
       screen.getByRole("progressbar", { name: "Dec 2026 budget remaining" }),
     ).toHaveAttribute("aria-valuenow", "80");
@@ -269,7 +269,7 @@ describe("AddMonthlyTransactions", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByText("Rent Refund")).toBeInTheDocument();
-    expect(screen.getByText("+$150")).toHaveClass("text-olive");
+    expect(screen.getByText("+$150")).toHaveClass("text-positive");
     expect(
       screen.getByRole("progressbar", { name: "Jan 2027 budget remaining" }),
     ).toHaveAttribute("aria-valuenow", "100");
@@ -541,5 +541,33 @@ describe("AddTransactionModal multi-tracker support", () => {
     );
 
     expect(screen.queryByLabelText("Budget Tracker")).toBeNull();
+  });
+
+  it("dismisses the inner transaction modal on Escape before closing Monthly Transactions", async () => {
+    const user = userEvent.setup();
+    const onCloseOuter = vi.fn();
+
+    render(
+      <StatefulWrapper
+        initialTracker={createSampleTracker()}
+        onClose={onCloseOuter}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Add transactions for Dec 2026" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Add Transaction" }),
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Add Transaction" }),
+    ).toBeNull();
+    expect(onCloseOuter).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(onCloseOuter).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,47 +1,163 @@
+/* The purpose of this file is to define self-hosted font faces, Warm Obsidian design tokens, base browser surfaces, motion helpers, and safe-area padding utilities. */
 @import "tailwindcss";
 
-@theme {
-  --font-serif: "Newsreader", Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-sans:
-    "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, sans-serif;
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/sora-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
-  --color-cream: #f4f1ea;
-  --color-cream-subtle: #efebe1;
-  --color-ivory: #faf8f4;
-  --color-sand: #e6e0d5;
-  --color-sand-strong: #d6cfc2;
-  --color-ink: #1f1e1a;
-  --color-ink-soft: #33312b;
-  --color-stone-muted: #7a756b;
-  --color-stone-faint: #9c968b;
-  --color-olive: #6e7f5b;
-  --color-olive-soft: #eef1ea;
-  --color-olive-border: #cfd7c6;
-  --color-terracotta: #b54938;
-  --color-terracotta-soft: #f9ecea;
-  --color-terracotta-border: #e8c5bf;
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/sora-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --font-sans:
+    "Sora", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+
+  --color-canvas: #131210;
+  --color-bar: #1a1815;
+  --color-surface: #1c1a17;
+  --color-surface-subtle: #24211d;
+  --color-surface-row: #171512;
+  --color-field: #12110f;
+  --color-border: #433c33;
+  --color-border-strong: #6d6153;
+  --color-text: #f3efea;
+  --color-text-soft: #d8d1c7;
+  --color-text-muted: #a89f93;
+  --color-text-faint: #91887c;
+  --color-accent: #d98a2b;
+  --color-accent-hover: #e59c42;
+  --color-accent-fg: #131210;
+  --color-accent-text: #eab05a;
+  --color-accent-soft: #2a2114;
+  --color-accent-border: #594220;
+  --color-positive: #56cf8e;
+  --color-positive-soft: #14291e;
+  --color-positive-border: #28563d;
+  --color-danger: #f47b6e;
+  --color-danger-solid: #c93b32;
+  --color-danger-soft: #321816;
+  --color-danger-border: #6e312b;
+  --color-danger-fg: #ffffff;
+  --color-warning: #ecc05b;
+  --color-warning-soft: #2b2211;
+  --color-warning-border: #69501c;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-surface-in {
+  animation: surface-in 200ms var(--ease-out-expo) both;
 }
 
 @layer base {
   html,
   body {
-    background-color: #f4f1ea;
-    color: #1f1e1a;
+    color-scheme: dark;
+    background-color: var(--color-canvas);
+    color: var(--color-text);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     overscroll-behavior-y: none;
+    caret-color: var(--color-accent-text);
+    accent-color: var(--color-accent);
+    scrollbar-color: var(--color-border-strong) transparent;
+    scrollbar-width: thin;
+  }
+
+  ::selection {
+    background-color: var(--color-accent-soft);
+    color: var(--color-text);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  a {
+    text-underline-offset: 3px;
   }
 }
 
-.pt-safe {
-  padding-top: max(1rem, env(safe-area-inset-top, 0px));
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+@utility pb-dock-bar {
+  padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
 }
 
-.pb-dock-safe {
-  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+@utility bottom-dock-menu {
+  bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@layer utilities {
+  .pt-safe {
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+  }
+
+  .pb-safe {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  .pb-dock-safe {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
 }

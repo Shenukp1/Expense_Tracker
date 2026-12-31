@@ -1,7 +1,8 @@
 // The purpose of this file is to render the modal for editing a budget tracker's
 // date range, monthly budgets, carry-over toggle, and guarded deletion.
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CurrencyCode } from "../api/auth";
 import {
   MONTH_NAMES,
@@ -76,6 +77,7 @@ const MonthlyBudgetEditorForm = ({
   onSave,
   onDelete,
 }: MonthlyBudgetEditorFormProps) => {
+  const headingId = useId();
   const currentYear = new Date().getUTCFullYear();
 
   const [startMonth, setStartMonth] = useState<number>(
@@ -103,6 +105,17 @@ const MonthlyBudgetEditorForm = ({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isSubmitting) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSubmitting, onClose]);
 
   const trackerStartYear = parseMonthKey(tracker.startMonthKey).year;
   const trackerEndYear = parseMonthKey(tracker.endMonthKey).year;
@@ -207,33 +220,36 @@ const MonthlyBudgetEditorForm = ({
       // Keep the modal open on delete 409 errors so the blocked-months message stays visible.
       setConfirmingDelete(false);
       setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to delete budget tracker.",
+        err instanceof Error ? err.message : "Failed to delete budget tracker.",
       );
       setIsSubmitting(false);
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/35 backdrop-blur-[2px] sm:p-4">
-      <div className="bg-ivory w-full sm:max-w-lg max-h-[90dvh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-sand shadow-xl flex flex-col overflow-hidden">
+  const modalContent = (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-[2px] sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={headingId}
+        className="bg-surface w-full sm:max-w-lg max-h-[90dvh] sm:max-h-[85vh] rounded-t-3xl sm:rounded-2xl border-t sm:border border-border shadow-2xl flex flex-col overflow-hidden animate-surface-in"
+      >
         {/* Mobile drag handle */}
         <div className="flex justify-center pt-3 pb-1 sm:hidden">
-          <div className="w-10 h-1 rounded-full bg-sand-strong" />
+          <div className="w-10 h-1 rounded-full bg-border-strong" />
         </div>
 
         {/* Pinned top header */}
-        <div className="px-5 py-4 border-b border-sand flex items-center justify-between gap-3">
-          <h3 className="font-serif text-xl text-ink">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
+          <h2 id={headingId} className="text-lg font-semibold text-text">
             Edit Monthly Budget Tracker
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close modal"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-surface-subtle transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           >
             <svg
               className="w-5 h-5"
@@ -263,7 +279,7 @@ const MonthlyBudgetEditorForm = ({
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+                className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-xs sm:text-sm"
               >
                 {error}
               </div>
@@ -305,7 +321,7 @@ const MonthlyBudgetEditorForm = ({
             {!isValidRange && (
               <p
                 role="alert"
-                className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm"
+                className="p-3 rounded-lg bg-warning-soft border border-warning-border text-warning text-xs sm:text-sm"
               >
                 End month must be the same as or after the start month.
               </p>
@@ -315,7 +331,7 @@ const MonthlyBudgetEditorForm = ({
             {isValidRange && hasBlockedRemovals && (
               <p
                 role="alert"
-                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+                className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-xs sm:text-sm"
               >
                 {removalWarning}
               </p>
@@ -325,7 +341,7 @@ const MonthlyBudgetEditorForm = ({
             {isValidRange && overlapWarning && (
               <p
                 role="alert"
-                className="p-3 rounded-xl bg-terracotta-soft border border-terracotta-border text-terracotta text-xs sm:text-sm"
+                className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger text-xs sm:text-sm"
               >
                 {overlapWarning}
               </p>
@@ -334,25 +350,25 @@ const MonthlyBudgetEditorForm = ({
             {isValidRange && (
               <>
                 <div className="flex flex-col gap-2">
-                  <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
+                  <label className="min-h-11 flex items-center gap-2.5 text-sm text-text-soft cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={carryOverFromPrevious}
                       onChange={(e) =>
                         setCarryOverFromPrevious(e.target.checked)
                       }
-                      className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
+                      className="w-5 h-5 rounded border border-border-strong accent-accent shrink-0 cursor-pointer"
                     />
                     Carry over balance from previous budget
                   </label>
 
                   {months.length > 1 && (
-                    <label className="min-h-11 flex items-center gap-2.5 text-sm text-ink-soft cursor-pointer select-none">
+                    <label className="min-h-11 flex items-center gap-2.5 text-sm text-text-soft cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={copyFirstToAll}
                         onChange={(e) => setCopyFirstToAll(e.target.checked)}
-                        className="w-5 h-5 rounded border border-sand-strong accent-ink text-ink focus:ring-ink shrink-0 cursor-pointer"
+                        className="w-5 h-5 rounded border border-border-strong accent-accent shrink-0 cursor-pointer"
                       />
                       Copy first month&apos;s budget to all months
                     </label>
@@ -371,14 +387,14 @@ const MonthlyBudgetEditorForm = ({
                     return (
                       <div
                         key={m.monthKey}
-                        className="p-3.5 rounded-xl border border-sand bg-cream flex flex-col gap-2"
+                        className="p-3.5 rounded-xl border border-border bg-surface-row flex flex-col gap-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="block font-serif text-sm text-ink">
+                          <span className="block text-sm font-medium text-text">
                             {formatMonthKey(m.monthKey)}
                           </span>
                           {txCount > 0 && (
-                            <span className="text-[11px] font-medium text-olive bg-olive-soft border border-olive-border rounded-full px-2.5 py-0.5 shrink-0">
+                            <span className="font-mono text-xs font-medium text-positive bg-positive-soft border border-positive-border rounded-md px-2 py-0.5 shrink-0 tabular-nums">
                               {txCount}{" "}
                               {txCount === 1 ? "transaction" : "transactions"}
                             </span>
@@ -399,7 +415,7 @@ const MonthlyBudgetEditorForm = ({
                               [m.monthKey]: e.target.value,
                             }))
                           }
-                          className="w-full text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink placeholder:text-stone-faint disabled:bg-cream-subtle disabled:text-stone-muted focus:outline-none focus:border-ink transition-colors"
+                          className="w-full text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text placeholder:text-text-faint disabled:bg-surface-subtle disabled:text-text-muted focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors font-mono tabular-nums"
                         />
                       </div>
                     );
@@ -412,9 +428,9 @@ const MonthlyBudgetEditorForm = ({
               <div
                 role="region"
                 aria-label="Confirm delete tracker"
-                className="p-3.5 rounded-xl bg-terracotta-soft border border-terracotta-border flex flex-col gap-3"
+                className="p-3.5 rounded-xl bg-danger-soft border border-danger-border flex flex-col gap-3"
               >
-                <p className="text-xs sm:text-sm text-terracotta">
+                <p className="text-xs sm:text-sm text-danger">
                   Delete this budget tracker? Trackers with existing
                   transactions cannot be deleted.
                 </p>
@@ -423,7 +439,7 @@ const MonthlyBudgetEditorForm = ({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => setConfirmingDelete(false)}
-                    className="min-h-10 px-4 py-1.5 rounded-full text-xs font-medium text-ink-soft bg-ivory border border-sand hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
+                    className="min-h-10 px-4 py-1.5 rounded-lg text-xs font-medium text-text-soft bg-surface border border-border-strong hover:bg-surface-subtle transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                   >
                     Keep Tracker
                   </button>
@@ -431,7 +447,7 @@ const MonthlyBudgetEditorForm = ({
                     type="button"
                     disabled={isSubmitting}
                     onClick={handleConfirmDelete}
-                    className="min-h-10 px-4 py-1.5 rounded-full text-xs font-medium text-ivory bg-terracotta hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                    className="min-h-10 px-4 py-1.5 rounded-lg text-xs font-semibold text-danger-fg bg-danger-solid hover:opacity-90 active:scale-[0.99] transition-opacity cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                   >
                     {isSubmitting ? "Deleting…" : "Confirm Delete"}
                   </button>
@@ -442,7 +458,7 @@ const MonthlyBudgetEditorForm = ({
 
           {/* Sticky Footer Actions */}
           {isValidRange && (
-            <div className="px-5 pt-4 pb-safe border-t border-sand bg-ivory flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div className="px-5 pt-4 pb-safe border-t border-border bg-bar flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div>
                 {onDelete && !confirmingDelete && (
                   <button
@@ -452,7 +468,7 @@ const MonthlyBudgetEditorForm = ({
                       setError(null);
                       setConfirmingDelete(true);
                     }}
-                    className="min-h-11 px-4 py-2.5 rounded-full text-sm font-medium text-terracotta hover:bg-terracotta-soft transition-colors cursor-pointer disabled:opacity-50"
+                    className="min-h-11 px-4 py-2.5 rounded-lg text-sm font-medium text-danger hover:bg-danger-soft border border-transparent hover:border-danger-border transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                   >
                     Delete Tracker
                   </button>
@@ -463,7 +479,7 @@ const MonthlyBudgetEditorForm = ({
                   type="button"
                   onClick={onClose}
                   disabled={isSubmitting}
-                  className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium text-stone-muted hover:text-ink hover:bg-cream-subtle transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-11 px-5 py-2.5 rounded-lg text-sm font-medium text-text-muted hover:text-text hover:bg-surface-subtle transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
                 >
                   Cancel
                 </button>
@@ -472,7 +488,7 @@ const MonthlyBudgetEditorForm = ({
                   disabled={
                     hasBlockedRemovals || hasOverlappingMonths || isSubmitting
                   }
-                  className="min-h-11 px-5 py-2.5 rounded-full text-sm font-medium bg-ink text-ivory hover:bg-ink-soft disabled:bg-sand disabled:text-stone-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="min-h-11 px-5 py-2.5 rounded-lg text-sm font-semibold bg-accent text-accent-fg hover:bg-accent-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text disabled:bg-surface-subtle disabled:text-text-muted disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {isSubmitting ? "Saving…" : "Save Changes"}
                 </button>
@@ -483,6 +499,10 @@ const MonthlyBudgetEditorForm = ({
       </div>
     </div>
   );
+
+  return typeof document === "undefined"
+    ? modalContent
+    : createPortal(modalContent, document.body);
 };
 
 interface MonthYearPickerProps {
@@ -508,7 +528,7 @@ const MonthYearPicker = ({
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor={monthSelectId}
-        className="block text-xs font-medium tracking-wide uppercase text-stone-muted"
+        className="block font-mono text-[11px] font-medium tracking-wider uppercase text-text-muted"
       >
         {label}
       </label>
@@ -517,7 +537,7 @@ const MonthYearPicker = ({
           id={monthSelectId}
           value={month}
           onChange={(e) => onMonthChange(Number(e.target.value))}
-          className="flex-1 min-w-0 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink focus:outline-none focus:border-ink transition-colors"
+          className="flex-1 min-w-0 text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors"
         >
           {MONTH_NAMES.map((name, idx) => (
             <option key={name} value={idx}>
@@ -530,7 +550,7 @@ const MonthYearPicker = ({
           aria-label={`${label} year`}
           value={year}
           onChange={(e) => onYearChange(Number(e.target.value))}
-          className="w-28 sm:w-24 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-xl border border-sand bg-white text-ink focus:outline-none focus:border-ink transition-colors"
+          className="w-28 sm:w-24 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-lg border border-border-strong bg-field text-text focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors font-mono tabular-nums"
         >
           {years.map((yr) => (
             <option key={yr} value={yr}>
