@@ -18,6 +18,16 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 
+const selectOptionByLabel = async (
+  user: ReturnType<typeof userEvent.setup>,
+  triggerLabel: string,
+  optionLabel: string,
+): Promise<void> => {
+  await user.click(screen.getByLabelText(triggerLabel));
+  const listbox: HTMLElement = screen.getByRole("listbox");
+  await user.click(within(listbox).getByRole("option", { name: optionLabel }));
+};
+
 const mockStartPageFetch = () => {
   let trackers: MonthlyBudgetTracker[] = [];
   let nextTrackerNum = 1;
@@ -250,16 +260,10 @@ describe("StartPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Add Monthly Budget" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
-    await user.selectOptions(
-      screen.getByLabelText("Start Month year"),
-      String(year),
-    );
-    await user.selectOptions(screen.getByLabelText("End Month"), "0");
-    await user.selectOptions(
-      screen.getByLabelText("End Month year"),
-      String(year),
-    );
+    await selectOptionByLabel(user, "Start Month", "Jan");
+    await selectOptionByLabel(user, "Start Month year", String(year));
+    await selectOptionByLabel(user, "End Month", "Jan");
+    await selectOptionByLabel(user, "End Month year", String(year));
     await user.type(screen.getByLabelText(`Budget for ${janLabel}`), "2000");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
@@ -280,16 +284,10 @@ describe("StartPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Add Monthly Budget" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "1");
-    await user.selectOptions(
-      screen.getByLabelText("Start Month year"),
-      String(year),
-    );
-    await user.selectOptions(screen.getByLabelText("End Month"), "2");
-    await user.selectOptions(
-      screen.getByLabelText("End Month year"),
-      String(year),
-    );
+    await selectOptionByLabel(user, "Start Month", "Feb");
+    await selectOptionByLabel(user, "Start Month year", String(year));
+    await selectOptionByLabel(user, "End Month", "Mar");
+    await selectOptionByLabel(user, "End Month year", String(year));
     await user.type(screen.getByLabelText(`Budget for ${febLabel}`), "1500");
     await user.type(screen.getByLabelText(`Budget for ${marLabel}`), "1700");
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -306,14 +304,12 @@ describe("StartPage", () => {
     expect(addTxPill).toBeEnabled();
     await user.click(addTxPill);
 
-    const trackerSelect = screen.getByLabelText("Budget Tracker");
-    await user.selectOptions(
-      trackerSelect,
-      within(trackerSelect).getByRole("option", {
-        name: `${febLabel} – ${marLabel}`,
-      }),
+    await selectOptionByLabel(
+      user,
+      "Budget Tracker",
+      `${febLabel} – ${marLabel}`,
     );
-    await user.selectOptions(screen.getByLabelText("Month"), marKey);
+    await selectOptionByLabel(user, "Month", marLabel);
     await user.type(screen.getByLabelText("Transaction Name"), "Train Ticket");
     await user.type(screen.getByLabelText("Amount ($)"), "500");
     await user.click(screen.getByRole("button", { name: "Expense" }));

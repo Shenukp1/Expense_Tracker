@@ -11,6 +11,18 @@ import {
   formatMonthKey,
 } from "../types/monthlyBudgets";
 import { formatCurrency } from "../utils/currency";
+import { DatePicker } from "./ui/DatePicker";
+import { Select } from "./ui/Select";
+import type { SelectOption } from "./ui/Select";
+
+const TYPE_OPTIONS: readonly SelectOption[] = [
+  { value: "", label: "All types" },
+  { value: "expense", label: "Expense" },
+  { value: "deposit", label: "Deposit" },
+];
+
+const parseTransactionTypeFilter = (value: string): TransactionType | "" =>
+  value === "expense" || value === "deposit" ? value : "";
 
 export interface TransactionSearchPanelProps {
   categories: CategoryDto[];
@@ -120,6 +132,16 @@ export const TransactionSearchPanel = ({
     }
   };
 
+  const categoryOptions: SelectOption[] = [
+    { value: "", label: "All categories" },
+    ...categories.map(
+      (cat): SelectOption => ({
+        value: cat.id,
+        label: cat.name,
+      }),
+    ),
+  ];
+
   const fieldClasses =
     "w-full text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text placeholder:text-text-faint focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors";
 
@@ -189,19 +211,13 @@ export const TransactionSearchPanel = ({
             >
               Category
             </label>
-            <select
+            <Select
               id={categoryIdField}
+              sheetTitle="Category"
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className={fieldClasses}
-            >
-              <option value="">All categories</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              options={categoryOptions}
+              onChange={setCategoryId}
+            />
           </div>
 
           <div className="flex flex-col gap-1">
@@ -211,16 +227,15 @@ export const TransactionSearchPanel = ({
             >
               Type
             </label>
-            <select
+            <Select
               id={typeId}
+              sheetTitle="Type"
               value={type}
-              onChange={(e) => setType(e.target.value as TransactionType | "")}
-              className={fieldClasses}
-            >
-              <option value="">All types</option>
-              <option value="expense">Expense</option>
-              <option value="deposit">Deposit</option>
-            </select>
+              options={TYPE_OPTIONS}
+              onChange={(nextValue: string): void =>
+                setType(parseTransactionTypeFilter(nextValue))
+              }
+            />
           </div>
 
           <div className="flex flex-col gap-1">
@@ -230,12 +245,12 @@ export const TransactionSearchPanel = ({
             >
               From Date
             </label>
-            <input
+            <DatePicker
               id={fromId}
-              type="date"
+              sheetTitle="From Date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className={`${fieldClasses} font-mono tabular-nums`}
+              onChange={setFrom}
+              allowClear
             />
           </div>
 
@@ -246,12 +261,12 @@ export const TransactionSearchPanel = ({
             >
               To Date
             </label>
-            <input
+            <DatePicker
               id={toId}
-              type="date"
+              sheetTitle="To Date"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
-              className={`${fieldClasses} font-mono tabular-nums`}
+              onChange={setTo}
+              allowClear
             />
           </div>
 

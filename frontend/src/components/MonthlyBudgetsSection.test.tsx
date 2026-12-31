@@ -19,6 +19,16 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 
+const selectOptionByLabel = async (
+  user: ReturnType<typeof userEvent.setup>,
+  triggerLabel: string,
+  optionLabel: string,
+): Promise<void> => {
+  await user.click(screen.getByLabelText(triggerLabel));
+  const listbox: HTMLElement = screen.getByRole("listbox");
+  await user.click(within(listbox).getByRole("option", { name: optionLabel }));
+};
+
 const createInMemoryBudgetFetch = () => {
   let trackers: MonthlyBudgetTracker[] = [];
   let nextTrackerNum = 1;
@@ -278,16 +288,10 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       screen.getByRole("button", { name: "+ Add Budget Tracker" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "11");
-    await user.selectOptions(
-      screen.getByLabelText("Start Month year"),
-      String(startYear),
-    );
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
-    await user.selectOptions(
-      screen.getByLabelText("End Month year"),
-      String(endYear),
-    );
+    await selectOptionByLabel(user, "Start Month", "Dec");
+    await selectOptionByLabel(user, "Start Month year", String(startYear));
+    await selectOptionByLabel(user, "End Month", "Feb");
+    await selectOptionByLabel(user, "End Month year", String(endYear));
 
     await user.type(screen.getByLabelText(`Budget for ${decLabel}`), "1000");
     await user.type(screen.getByLabelText(`Budget for ${janLabel}`), "1200");
@@ -341,7 +345,7 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       within(updatedCardAfterTx).getByRole("button", { name: "Edit" }),
     );
-    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+    await selectOptionByLabel(user, "End Month", "Jan");
     expect(
       screen.getByText(
         `Cannot remove ${febLabel} because it has existing transactions. Move or delete those transactions first.`,
@@ -354,7 +358,7 @@ describe("MonthlyBudgetsSection integration", () => {
     // 4. Move Winter Coat from Feb to Jan
     await user.click(screen.getByRole("article"));
     await user.click(screen.getByRole("button", { name: "Edit Winter Coat" }));
-    await user.selectOptions(screen.getByLabelText("Month"), janKey);
+    await selectOptionByLabel(user, "Month", janLabel);
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     // Jan effective = 1200 + 1000 rollover = 2200 -> 2000 / 2200 = 91% remaining; Feb is back to 100%
@@ -373,7 +377,7 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       within(screen.getByRole("article")).getByRole("button", { name: "Edit" }),
     );
-    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+    await selectOptionByLabel(user, "End Month", "Jan");
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
@@ -407,8 +411,8 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       screen.getByRole("button", { name: "+ Add Budget Tracker" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    await selectOptionByLabel(user, "Start Month", "Jan");
+    await selectOptionByLabel(user, "End Month", "Feb");
     await user.type(screen.getByLabelText(`Budget for ${janLabel}`), "1000");
     await user.type(screen.getByLabelText(`Budget for ${febLabel}`), "1000");
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -419,15 +423,15 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       screen.getByRole("button", { name: "+ Add Budget Tracker" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "1");
-    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+    await selectOptionByLabel(user, "Start Month", "Feb");
+    await selectOptionByLabel(user, "End Month", "Mar");
     expect(screen.getByRole("alert")).toHaveTextContent(
       `Cannot overlap existing budget months: ${febLabel} already exists in another tracker.`,
     );
     expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
 
     // Fix range to non-overlapping Mar and create successfully
-    await user.selectOptions(screen.getByLabelText("Start Month"), "2");
+    await selectOptionByLabel(user, "Start Month", "Mar");
     expect(screen.queryByRole("alert")).toBeNull();
     await user.type(screen.getByLabelText(`Budget for ${marLabel}`), "900");
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -439,7 +443,7 @@ describe("MonthlyBudgetsSection integration", () => {
 
     // Edit second tracker (Mar) and try expanding back into Feb
     await user.click(within(cards[1]).getByRole("button", { name: "Edit" }));
-    await user.selectOptions(screen.getByLabelText("Start Month"), "1");
+    await selectOptionByLabel(user, "Start Month", "Feb");
     expect(screen.getByRole("alert")).toHaveTextContent(
       `Cannot overlap existing budget months: ${febLabel} already exists in another tracker.`,
     );
@@ -460,8 +464,8 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       screen.getByRole("button", { name: "+ Add Budget Tracker" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "1");
-    await user.selectOptions(screen.getByLabelText("End Month"), "1");
+    await selectOptionByLabel(user, "Start Month", "Feb");
+    await selectOptionByLabel(user, "End Month", "Feb");
     await user.type(screen.getByLabelText(`Budget for ${febLabel}`), "1000");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
@@ -471,8 +475,8 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       screen.getByRole("button", { name: "+ Add Budget Tracker" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
-    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+    await selectOptionByLabel(user, "Start Month", "Jan");
+    await selectOptionByLabel(user, "End Month", "Jan");
     await user.type(screen.getByLabelText(`Budget for ${janLabel}`), "800");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
@@ -487,8 +491,8 @@ describe("MonthlyBudgetsSection integration", () => {
     await user.click(
       within(cardsAfterCreate[0]).getByRole("button", { name: "Edit" }),
     );
-    await user.selectOptions(screen.getByLabelText("Start Month"), "2");
-    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+    await selectOptionByLabel(user, "Start Month", "Mar");
+    await selectOptionByLabel(user, "End Month", "Mar");
     await user.type(screen.getByLabelText(`Budget for ${marLabel}`), "1200");
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 

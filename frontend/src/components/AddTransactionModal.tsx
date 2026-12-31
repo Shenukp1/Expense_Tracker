@@ -14,6 +14,9 @@ import {
   getCurrentLocalDate,
 } from "../types/monthlyBudgets";
 import { formatCurrency } from "../utils/currency";
+import { DatePicker } from "./ui/DatePicker";
+import { Select } from "./ui/Select";
+import type { SelectOption } from "./ui/Select";
 
 export interface TransactionFormPayload {
   name: string;
@@ -245,6 +248,32 @@ const AddTransactionForm = ({
     }
   };
 
+  const trackerOptions: SelectOption[] = trackers
+    ? trackers.map(
+        (tracker): SelectOption => ({
+          value: tracker.id,
+          label: formatTrackerRange(tracker),
+        }),
+      )
+    : [];
+
+  const monthOptions: SelectOption[] = activeMonths.map(
+    (m): SelectOption => ({
+      value: m.monthKey,
+      label: formatMonthKey(m.monthKey),
+    }),
+  );
+
+  const categoryOptions: SelectOption[] = [
+    { value: "", label: "No category" },
+    ...categories.map(
+      (cat): SelectOption => ({
+        value: cat.id,
+        label: cat.name,
+      }),
+    ),
+  ];
+
   const fieldClasses =
     "w-full text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text placeholder:text-text-faint focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors";
 
@@ -318,18 +347,13 @@ const AddTransactionForm = ({
                 >
                   Budget Tracker
                 </label>
-                <select
+                <Select
                   id={trackerId}
+                  sheetTitle="Budget Tracker"
                   value={activeTracker?.id ?? activeTrackerId}
-                  onChange={(e) => handleTrackerChange(e.target.value)}
-                  className={fieldClasses}
-                >
-                  {trackers.map((tracker) => (
-                    <option key={tracker.id} value={tracker.id}>
-                      {formatTrackerRange(tracker)}
-                    </option>
-                  ))}
-                </select>
+                  options={trackerOptions}
+                  onChange={handleTrackerChange}
+                />
               </div>
             )}
 
@@ -340,18 +364,13 @@ const AddTransactionForm = ({
               >
                 Month
               </label>
-              <select
+              <Select
                 id={monthId}
+                sheetTitle="Month"
                 value={targetMonthKey}
-                onChange={(e) => setTargetMonthKey(e.target.value)}
-                className={fieldClasses}
-              >
-                {activeMonths.map((m) => (
-                  <option key={m.monthKey} value={m.monthKey}>
-                    {formatMonthKey(m.monthKey)}
-                  </option>
-                ))}
-              </select>
+                options={monthOptions}
+                onChange={setTargetMonthKey}
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -380,19 +399,13 @@ const AddTransactionForm = ({
                 >
                   Category
                 </label>
-                <select
+                <Select
                   id={categorySelectId}
+                  sheetTitle="Category"
                   value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className={fieldClasses}
-                >
-                  <option value="">No category</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
+                  options={categoryOptions}
+                  onChange={setCategoryId}
+                />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -402,12 +415,11 @@ const AddTransactionForm = ({
                 >
                   Date
                 </label>
-                <input
+                <DatePicker
                   id={dateId}
-                  type="date"
+                  sheetTitle="Date"
                   value={occurredOn}
-                  onChange={(e) => setOccurredOn(e.target.value)}
-                  className={`${fieldClasses} font-mono tabular-nums`}
+                  onChange={setOccurredOn}
                 />
               </div>
             </div>

@@ -26,6 +26,7 @@ Rules for entries:
 - Pinned `pbakaus/impeccable` (`0.1.57` engine + `skill-v4.13.22`) and Linux Chromium in Nix (`nix/impeccable.nix`, `flake.nix`, `nix/cs-ts-env.nix`), plus `docs/PRODUCT.md` and `docs/DESIGN.md`.
 - Dedicated `/transactions` ledger page (`TransactionsPage`) with header `+ Add Transaction` button, empty state guiding users to create a budget tracker, and shared `AppShell` transaction sync.
 - Domain `GLOSSARY.md` and ADRs (`docs/adr/0001-bottom-dock-navigation-and-overview-header.md`, `docs/adr/0002-transactions-page-and-tracker-modal-boundary.md`).
+- Shared Warm Obsidian `Select`, `DatePicker`, `MonthYearPicker`, and `Checkbox` controls with portaled desktop popovers, `< 640px` mobile bottom sheets, keyboard navigation, and capture-phase `Escape` handling.
 
 ### Changed
 - Connected `AppShell`, `StartPage`, `TransactionsPage`, and `MonthlyBudgetsSection` to the backend API using the authenticated user's `currencyCode` formatting.

@@ -1,9 +1,10 @@
 // The purpose of this file is to test TransactionSearchPanel query filters,
 // clear controls, empty/error states, and edit/delete callbacks.
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getCurrentLocalDate } from "../types/monthlyBudgets";
 import { TransactionSearchPanel } from "./TransactionSearchPanel";
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -52,8 +53,26 @@ describe("TransactionSearchPanel", () => {
     expect(screen.getByText("Apples and greens")).toBeInTheDocument();
     expect(screen.getByText("Groceries", { selector: "span" })).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Category"), "cat-groceries");
-    await user.selectOptions(screen.getByLabelText("Type"), "expense");
+    await user.click(screen.getByLabelText("Category"));
+    await user.click(
+      within(screen.getByRole("listbox")).getByRole("option", {
+        name: "Groceries",
+      }),
+    );
+    await user.click(screen.getByLabelText("Type"));
+    await user.click(
+      within(screen.getByRole("listbox")).getByRole("option", {
+        name: "Expense",
+      }),
+    );
+    const today = getCurrentLocalDate();
+    await user.click(screen.getByLabelText("From Date"));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "From Date" })).getByRole(
+        "button",
+        { name: "Today" },
+      ),
+    );
     await user.type(screen.getByLabelText("Keyword"), "apple");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
@@ -64,15 +83,21 @@ describe("TransactionSearchPanel", () => {
           (u) =>
             u.includes("q=apple") &&
             u.includes("categoryId=cat-groceries") &&
-            u.includes("type=expense"),
+            u.includes("type=expense") &&
+            u.includes(`from=${today}`),
         ),
       ).toBe(true);
     });
 
     await user.click(screen.getByRole("button", { name: "Clear Filters" }));
     expect(screen.getByLabelText("Keyword")).toHaveValue("");
-    expect(screen.getByLabelText("Category")).toHaveValue("");
-    expect(screen.getByLabelText("Type")).toHaveValue("");
+    expect(screen.getByLabelText("Category")).toHaveAttribute("data-value", "");
+    expect(screen.getByLabelText("Type")).toHaveAttribute("data-value", "");
+    expect(screen.getByLabelText("From Date")).toHaveAttribute(
+      "data-value",
+      "",
+    );
+    expect(screen.getByLabelText("To Date")).toHaveAttribute("data-value", "");
   });
 
   it("shows empty and error states and invokes edit/delete callbacks", async () => {

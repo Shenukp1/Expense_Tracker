@@ -287,7 +287,12 @@ describe("AddMonthlyTransactions", () => {
     await user.click(screen.getByRole("button", { name: "Edit Rent" }));
 
     // Move Rent from Jan 2027 to Dec 2026
-    await user.selectOptions(screen.getByLabelText("Month"), "2026-12");
+    await user.click(screen.getByLabelText("Month"));
+    await user.click(
+      within(screen.getByRole("listbox")).getByRole("option", {
+        name: "Dec 2026",
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     // Dec 2026 is auto-expanded and shows Rent (20% remaining)
@@ -419,27 +424,37 @@ describe("AddTransactionModal multi-tracker support", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    expect(trackerSelect).toHaveValue("tracker-1");
+    expect(trackerSelect).toHaveAttribute("data-value", "tracker-1");
+
+    const today = getCurrentLocalDate();
+    expect(monthSelect).toHaveAttribute("data-value", "2026-12");
+    expect(dateInput).toHaveAttribute("data-value", today);
+
+    await user.click(trackerSelect);
+    const trackerListbox = screen.getByRole("listbox");
     expect(
-      within(trackerSelect).getByRole("option", {
+      within(trackerListbox).getByRole("option", {
         name: "Dec 2026 – Feb 2027",
       }),
     ).toBeInTheDocument();
-    expect(
-      within(trackerSelect).getByRole("option", { name: "Mar 2027" }),
-    ).toBeInTheDocument();
+    const secondTrackerOption = within(trackerListbox).getByRole("option", {
+      name: "Mar 2027",
+    });
+    expect(secondTrackerOption).toBeInTheDocument();
 
-    const today = getCurrentLocalDate();
-    expect(monthSelect).toHaveValue("2026-12");
-    expect(dateInput).toHaveValue(today);
+    await user.click(secondTrackerOption);
+    expect(trackerSelect).toHaveAttribute("data-value", "tracker-2");
+    expect(monthSelect).toHaveAttribute("data-value", "2027-03");
+    expect(dateInput).toHaveAttribute("data-value", today);
 
-    await user.selectOptions(trackerSelect, "tracker-2");
-    expect(monthSelect).toHaveValue("2027-03");
-    expect(dateInput).toHaveValue(today);
-    expect(within(monthSelect).getAllByRole("option")).toHaveLength(1);
-    expect(
-      within(monthSelect).getByRole("option", { name: "Mar 2027" }),
-    ).toBeInTheDocument();
+    await user.click(monthSelect);
+    const monthListbox = screen.getByRole("listbox");
+    expect(within(monthListbox).getAllByRole("option")).toHaveLength(1);
+    const marchOption = within(monthListbox).getByRole("option", {
+      name: "Mar 2027",
+    });
+    expect(marchOption).toBeInTheDocument();
+    await user.click(marchOption);
 
     await user.type(screen.getByLabelText("Transaction Name"), "Bonus");
     await user.type(screen.getByLabelText("Amount ($)"), "120");

@@ -1,11 +1,21 @@
 // The purpose of this file is to test MonthlyBudgetEditorModal flows, including
 // range edits, removal guardrails, carry-over toggles, and delete error handling.
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MonthlyBudgetTracker } from "../types/monthlyBudgets";
 import { MonthlyBudgetEditorModal } from "./MonthlyBudgetEditorModal";
+
+const selectOptionByLabel = async (
+  user: ReturnType<typeof userEvent.setup>,
+  triggerLabel: string,
+  optionLabel: string,
+): Promise<void> => {
+  await user.click(screen.getByLabelText(triggerLabel));
+  const listbox: HTMLElement = screen.getByRole("listbox");
+  await user.click(within(listbox).getByRole("option", { name: optionLabel }));
+};
 
 const makeTracker = (
   overrides?: Partial<MonthlyBudgetTracker>,
@@ -77,10 +87,22 @@ describe("MonthlyBudgetEditorModal", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Start Month")).toHaveValue("11");
-    expect(screen.getByLabelText("Start Month year")).toHaveValue("2026");
-    expect(screen.getByLabelText("End Month")).toHaveValue("1");
-    expect(screen.getByLabelText("End Month year")).toHaveValue("2027");
+    expect(screen.getByLabelText("Start Month")).toHaveAttribute(
+      "data-value",
+      "11",
+    );
+    expect(screen.getByLabelText("Start Month year")).toHaveAttribute(
+      "data-value",
+      "2026",
+    );
+    expect(screen.getByLabelText("End Month")).toHaveAttribute(
+      "data-value",
+      "1",
+    );
+    expect(screen.getByLabelText("End Month year")).toHaveAttribute(
+      "data-value",
+      "2027",
+    );
 
     expect(screen.getByLabelText("Budget for Dec 2026")).toHaveValue(1200);
     expect(screen.getByLabelText("Budget for Jan 2027")).toHaveValue(1000);
@@ -105,8 +127,8 @@ describe("MonthlyBudgetEditorModal", () => {
       />,
     );
 
-    // Extend end month from Feb 2027 (1) -> Mar 2027 (2)
-    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+    // Extend end month from Feb 2027 -> Mar 2027
+    await selectOptionByLabel(user, "End Month", "Mar");
     await user.type(screen.getByLabelText("Budget for Mar 2027"), "1300");
 
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
@@ -175,8 +197,8 @@ describe("MonthlyBudgetEditorModal", () => {
       />,
     );
 
-    // Shrink end month from Feb 2027 (1) -> Jan 2027 (0)
-    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+    // Shrink end month from Feb 2027 -> Jan 2027
+    await selectOptionByLabel(user, "End Month", "Jan");
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -206,8 +228,8 @@ describe("MonthlyBudgetEditorModal", () => {
       />,
     );
 
-    // Shrink end month from Feb 2027 (1) -> Jan 2027 (0); Feb 2027 has 2 txs
-    await user.selectOptions(screen.getByLabelText("End Month"), "0");
+    // Shrink end month from Feb 2027 -> Jan 2027; Feb 2027 has 2 txs
+    await selectOptionByLabel(user, "End Month", "Jan");
 
     expect(
       screen.getByText(
@@ -221,8 +243,8 @@ describe("MonthlyBudgetEditorModal", () => {
     expect(onSave).not.toHaveBeenCalled();
 
     // Also test multiple removed months with transactions (Dec 2026 and Feb 2027)
-    await user.selectOptions(screen.getByLabelText("Start Month"), "0");
-    await user.selectOptions(screen.getByLabelText("Start Month year"), "2027");
+    await selectOptionByLabel(user, "Start Month", "Jan");
+    await selectOptionByLabel(user, "Start Month year", "2027");
     expect(
       screen.getByText(
         "Cannot remove Dec 2026, Feb 2027 because they have existing transactions. Move or delete those transactions first.",
@@ -273,7 +295,7 @@ describe("MonthlyBudgetEditorModal", () => {
     );
 
     // Move End Month year back to 2026 (Feb 2026 < Dec 2026)
-    await user.selectOptions(screen.getByLabelText("End Month year"), "2026");
+    await selectOptionByLabel(user, "End Month year", "2026");
 
     expect(
       screen.getByText(
@@ -408,7 +430,7 @@ describe("MonthlyBudgetEditorModal", () => {
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
 
     // Expand end month into Mar 2027 (owned by tracker-2)
-    await user.selectOptions(screen.getByLabelText("End Month"), "2");
+    await selectOptionByLabel(user, "End Month", "Mar");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Cannot overlap existing budget months: Mar 2027 already exists in another tracker.",

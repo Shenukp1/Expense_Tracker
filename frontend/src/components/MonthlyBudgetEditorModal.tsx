@@ -5,7 +5,6 @@ import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CurrencyCode } from "../api/auth";
 import {
-  MONTH_NAMES,
   MonthAllocation,
   MonthlyBudgetTracker,
   buildMonthRange,
@@ -16,6 +15,8 @@ import {
   toMonthKey,
 } from "../types/monthlyBudgets";
 import { formatCurrency } from "../utils/currency";
+import { Checkbox } from "./ui/Checkbox";
+import { MonthYearPicker } from "./ui/MonthYearPicker";
 
 export interface MonthlyBudgetEditorModalProps {
   isOpen: boolean;
@@ -292,11 +293,11 @@ const MonthlyBudgetEditorForm = ({
                 month={startMonth}
                 year={startYear}
                 years={years}
-                onMonthChange={(m) => {
+                onMonthChange={(m: number): void => {
                   setStartMonth(m);
                   setError(null);
                 }}
-                onYearChange={(y) => {
+                onYearChange={(y: number): void => {
                   setStartYear(y);
                   setError(null);
                 }}
@@ -306,11 +307,11 @@ const MonthlyBudgetEditorForm = ({
                 month={endMonth}
                 year={endYear}
                 years={years}
-                onMonthChange={(m) => {
+                onMonthChange={(m: number): void => {
                   setEndMonth(m);
                   setError(null);
                 }}
-                onYearChange={(y) => {
+                onYearChange={(y: number): void => {
                   setEndYear(y);
                   setError(null);
                 }}
@@ -350,28 +351,18 @@ const MonthlyBudgetEditorForm = ({
             {isValidRange && (
               <>
                 <div className="flex flex-col gap-2">
-                  <label className="min-h-11 flex items-center gap-2.5 text-sm text-text-soft cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={carryOverFromPrevious}
-                      onChange={(e) =>
-                        setCarryOverFromPrevious(e.target.checked)
-                      }
-                      className="w-5 h-5 rounded border border-border-strong accent-accent shrink-0 cursor-pointer"
-                    />
-                    Carry over balance from previous budget
-                  </label>
+                  <Checkbox
+                    checked={carryOverFromPrevious}
+                    onChange={setCarryOverFromPrevious}
+                    label="Carry over balance from previous budget"
+                  />
 
                   {months.length > 1 && (
-                    <label className="min-h-11 flex items-center gap-2.5 text-sm text-text-soft cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={copyFirstToAll}
-                        onChange={(e) => setCopyFirstToAll(e.target.checked)}
-                        className="w-5 h-5 rounded border border-border-strong accent-accent shrink-0 cursor-pointer"
-                      />
-                      Copy first month&apos;s budget to all months
-                    </label>
+                    <Checkbox
+                      checked={copyFirstToAll}
+                      onChange={setCopyFirstToAll}
+                      label="Copy first month's budget to all months"
+                    />
                   )}
                 </div>
 
@@ -503,62 +494,4 @@ const MonthlyBudgetEditorForm = ({
   return typeof document === "undefined"
     ? modalContent
     : createPortal(modalContent, document.body);
-};
-
-interface MonthYearPickerProps {
-  label: string;
-  month: number;
-  year: number;
-  years: number[];
-  onMonthChange: (month: number) => void;
-  onYearChange: (year: number) => void;
-}
-
-const MonthYearPicker = ({
-  label,
-  month,
-  year,
-  years,
-  onMonthChange,
-  onYearChange,
-}: MonthYearPickerProps) => {
-  const monthSelectId = useId();
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={monthSelectId}
-        className="block font-mono text-[11px] font-medium tracking-wider uppercase text-text-muted"
-      >
-        {label}
-      </label>
-      <div className="flex gap-2">
-        <select
-          id={monthSelectId}
-          value={month}
-          onChange={(e) => onMonthChange(Number(e.target.value))}
-          className="flex-1 min-w-0 text-base sm:text-sm min-h-11 px-3.5 py-2.5 rounded-lg border border-border-strong bg-field text-text focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors"
-        >
-          {MONTH_NAMES.map((name, idx) => (
-            <option key={name} value={idx}>
-              {name.slice(0, 3)}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label={`${label} year`}
-          value={year}
-          onChange={(e) => onYearChange(Number(e.target.value))}
-          className="w-28 sm:w-24 text-base sm:text-sm min-h-11 px-3 py-2.5 rounded-lg border border-border-strong bg-field text-text focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25 transition-colors font-mono tabular-nums"
-        >
-          {years.map((yr) => (
-            <option key={yr} value={yr}>
-              {yr}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
 };
