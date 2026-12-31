@@ -94,18 +94,18 @@ Run the app behind an isolated Tailscale sidecar container so your host machine 
 
 4. Open the printed `https://<TS_HOSTNAME>.<tailnet>.ts.net` URL on your phone (with Tailscale enabled) and use **Add to Home Screen** / **Install app** for PWA mode.
 
-5. To share access externally without exposing your host machine, share **only** the `budget-tracker` container node in Tailscale (not the host) and lock down **Tailscale Admin Console -> Access Controls**:
-
-   - By default, `"src": ["*"]` lets everyone (including shared users) access every port on a shared device.
-   - Change `"*"` to `"autogroup:member"` so only your own devices keep full access.
-   - Add an `"autogroup:shared"` rule for `budget-tracker`'s IP (`100.x.y.z` from **Machines**) on `"tcp:443"` so shared users can only open the HTTPS site:
+5. To share access externally, share **only** the `budget-tracker` container node (never your host) and update **Tailscale Admin Console -> Access Controls** (Tailscale is deny-by-default):
 
    ```json
    "grants": [
      { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
-     { "src": ["autogroup:shared"], "dst": ["100.x.y.z"], "ip": ["tcp:443"] }
+     { "src": ["autogroup:shared"], "dst": ["*"], "ip": ["tcp:443"] }
    ]
    ```
+
+   - `autogroup:member`: keeps full access for your own devices (replacing the default `"src": ["*"]`).
+   - `autogroup:shared` + `tcp:443`: allows shared users only HTTPS on machines you explicitly clicked **Share…** on (unshared machines stay invisible).
+   - Pin `"dst"` to `budget-tracker`'s `100.xx.xx.xx` IP (from **Machines**) only if you start sharing more machines. This way, only `budget-tracker` allows shared users to access just the website.
 
 6. Stop the services (preserves `pgdata` and `ts-state` volumes):
 
